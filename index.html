@@ -520,6 +520,8 @@ const CHARACTERS=[
      desc:"Girly Pop",    abilityDesc:"SPC: Slay (Charm) | R: Twirl AOE"},
     {id:'subaru',    name:"Subaru",        emoji:"🔄", img:assets.subaru, speed:10, hp:4, abilityColor:'#4488ff', secret:true,
      desc:"Return by Death", abilityDesc:"SPC: Return by Death | R: Unseen Hand"},
+    {id:'aibro',     name:"AI Bro",        emoji:"🤖", speed:10, hp:5, abilityColor:'#55aaff', secret:true,
+     desc:"Random Tech", abilityDesc:"SPC: Random Patch | R: Firewall | F: System Reboot"},
     {id:'auramonster',name:"Aura Monster",  emoji:"👹", img:assets.auramonster, variantOf:'subaru', variantName:"Aura Monster", speed:9.5, hp:5, abilityColor:'#9a5cff',
      desc:"Void Tearer", abilityDesc:"SPC: Void Tearer | R: Stairs Throw | F: My Eyes Turn Red"},
 ];
@@ -937,6 +939,7 @@ const ULT_INFO={
     femboy:      {name:'GRAND FINALE',      color:'#ff88cc',icon:'🎀',dur:300,desc:'Spotlights, confetti and a stage-wide charm: every enemy is charmed to fight for you while pulses and a twirl wreck the room, ending in a finale blast.'},
     auramonster: {name:'MY EYES TURN RED',      color:'#ff4466',icon:'👁',dur:360,desc:'Ten colossal eyes tear open across the arena and hunt. Anything inside a gaze is paralysed and withers; the eyes blink-flash in turns for heavy damage, and the final all-seeing flash executes every non-boss below 40% HP and cripples the rest. You are invulnerable and faster for 6 seconds.'},
     subaru:      {name:'THE WORLD STOPS',   color:'#88bbff',icon:'⏱️',dur:300,desc:'Return by Death: restore full HP and stop time for 5 seconds. Enemies and bullets freeze while you move and shoot freely; time resumes with a 22% max HP burst.'},
+    aibro:       {name:'SYSTEM REBOOT',    color:'#55aaff',icon:'🤖',dur:300,desc:'Reboot for 5 seconds: you are invulnerable and overclocked, firing automatically at 4x speed while damaging pulse waves ripple through the arena. Every pulse hurts enemies and clears nearby hostile projectiles.'},
 };
 // v2.1: cooldowns only start once the effect is over. Shown as "-" on the HUD (this replaces the old ACTIVE label for ultimates too).
 function cdFrozenNow(){
@@ -1535,6 +1538,39 @@ function infernoImpact(F,p,d,x,y){
 }
 
 const ULT_IMPL={};
+ULT_IMPL.aibro={
+    start(F,p,d){
+        d.pulse=0;
+        p._aiOverclock=300;
+        p._aiBaseAtkSpeed=p.atkSpeed;
+        p.atkSpeed=Math.max(3,Math.floor(p.atkSpeed/4));
+        fxFlash('#55aaff',0.7,12);fxShake(10);addRing(p.x,p.y,900,38,'#55aaff',5);
+        popup(p.x,p.y-70,'🤖 SYSTEM REBOOT','#55aaff',150);
+    },
+    run(F,p,d,t){
+        p.invul=Math.max(p.invul,2);
+        p._aiOverclock=Math.max(p._aiOverclock||0,1);
+        if(p.atkCooldown>1)p.atkCooldown--;
+        if(t%30===0){
+            d.pulse++;
+            const R=260;
+            addRing(p.x,p.y,R,16,'#55aaff',4);
+            for(const e of liveTargets()){
+                if((e.x-p.x)**2+(e.y-p.y)**2<R*R)ultHurt(e,0.035,0.012,p.damage*3,'🤖','#55aaff');
+            }
+            state.enemyBullets=state.enemyBullets.filter(b=>{
+                const keep=(b.x-p.x)**2+(b.y-p.y)**2>R*R;
+                return keep;
+            });
+        }
+    },
+    end(F,p,d){
+        p._aiOverclock=0;
+        p.atkSpeed=p._aiBaseAtkSpeed||p.atkSpeed;
+        allTargets().forEach(e=>{if(e.hp>0)ultHurt(e,0.08,0.018,p.damage*3,'REBOOT','#55aaff');});
+        addRing(p.x,p.y,700,30,'#55aaff',6);fxFlash('#88ccff',0.7,14);fxShake(14);
+    },
+};
 ULT_IMPL.arsonist={
     start(F,p,d){
         // the strongest enemy on screen = the one with the most HP left
@@ -3076,6 +3112,7 @@ class Player {
         if(state.joystick.active){dx=state.joystick.x;dy=state.joystick.y;}
         if(dx||dy){const m=Math.sqrt(dx*dx+dy*dy);const spd=this.speed*(this._warpSpeedBoost>0?(this._warpMult||1.8):1);this.x+=dx/m*spd;this.y+=dy/m*spd;if(dx)this.facing=dx>0?1:-1;}
         if(this._warpSpeedBoost>0)this._warpSpeedBoost--;
+        if(this._aiOverclock>0)this._aiOverclock--;
         this.x=Math.max(65,Math.min(canvas.width-65,this.x));this.y=Math.max(65,Math.min(canvas.height-65,this.y));
         if(this.invul>0)this.invul--;
         if(this.atkCooldown>0)this.atkCooldown--;else this.autoAttack();
@@ -3102,7 +3139,7 @@ class Player {
                 state.bullets.push(b);
             }
             if(this.cutenessBoostShots>0){this.cutenessBoostShots--;popup(this.x,this.y-30,'2x DMG!','#ff88ff');}
-            this.atkCooldown=this.atkSpeed*(this.cutenessActive?0.5:1);
+            this.atkCooldown=this.atkSpeed*(this.cutenessActive?0.5:1)*(this._aiOverclock>0?0.25:1);
             return;
         } else if(tMode==='strongest'){
             allTargets.forEach(e=>{if(e===skipHost)return;if(!target||e.hp>target.hp)target=e;});
@@ -3128,7 +3165,7 @@ class Player {
             state.bullets.push(b);
         }
         if(this.cutenessBoostShots>0){this.cutenessBoostShots--;popup(this.x,this.y-30,'2x DMG!','#ff88ff');}
-        this.atkCooldown=Math.floor(this.atkSpeed*(this.cutenessActive?0.5:1));
+        this.atkCooldown=Math.floor(this.atkSpeed*(this.cutenessActive?0.5:1)*(this._aiOverclock>0?0.25:1));
     }
     draw(){
         if(state.mindControl.active){const h=state.mindControl.host;ctx.save();ctx.strokeStyle='#ff00ff';ctx.lineWidth=3;ctx.shadowBlur=15;ctx.shadowColor='#ff00ff';ctx.beginPath();ctx.arc(h.x,h.y,42,0,Math.PI*2);ctx.stroke();ctx.restore();return;}
@@ -3850,6 +3887,32 @@ function triggerAbility(){
         fxBurst(p.x,p.y,16,'#6aa0ff',2,8,22,2.6,{trail:false});
         p.invul=Math.max(p.invul,30);
         used=true;
+    } else if(p.config.id==='aibro'){
+        const roll=Math.floor(Math.random()*4);
+        if(roll===0){
+            p.shield=(p.shield||0)+100;
+            addRing(p.x,p.y,220,24,'#55aaff',5);popup(p.x,p.y-70,'PATCH: FIREWALL +100','#55aaff',180);
+        }else if(roll===1){
+            p.hp=Math.min(p.maxHp,p.hp+p.maxHp*0.25);
+            addRing(p.x,p.y,180,20,'#88ffaa',4);popup(p.x,p.y-70,'PATCH: AUTO-HEAL','#88ffaa',180);updateHUD();
+        }else if(roll===2){
+            let hit=0;
+            for(const e of liveTargets()){
+                if((e.x-p.x)**2+(e.y-p.y)**2<400*400){
+                    e.stunned=Math.max(e.stunned||0,e.isBoss?40:180);
+                    e.hp=Math.max(0,e.hp-p.damage*(e.isBoss?1.5:4));
+                    hit++;
+                    if(e.hp<=0)killAny(e);
+                }
+            }
+            state.enemyBullets=state.enemyBullets.filter(b=>(b.x-p.x)**2+(b.y-p.y)**2>400*400);
+            fxFlash('#55aaff',0.35,8);addRing(p.x,p.y,400,26,'#55aaff',5);popup(p.x,p.y-70,'PATCH: EMP '+hit+' HITS','#55aaff',180);
+        }else{
+            p._aiOverclock=300;
+            addRing(p.x,p.y,260,20,'#55aaff',4);popup(p.x,p.y-70,'PATCH: OVERCLOCK 5s','#55aaff',180);
+        }
+        fxBurst(p.x,p.y,18,'#55aaff',2,9,24,2.6,{trail:false});
+        used=true;
     }
 
     if(p.config.id==='arsonist'){used=arsonParty(p);}
@@ -4047,6 +4110,15 @@ function triggerSecondary(){
             }
         });
         popup(p.x,p.y-55,'🌀 UNSEEN HAND!','#4488ff',200);
+        used=true;
+    } else if(p.config.id==='aibro'){
+        p.shield=(p.shield||0)+150;
+        p.invul=Math.max(p.invul,120);
+        state.enemyBullets=[];
+        addRing(p.x,p.y,520,30,'#55aaff',6);addRing(p.x,p.y,280,20,'#b6dfff',4);
+        fxFlash('#55aaff',0.35,10);fxShake(8);
+        popup(p.x,p.y-70,'FIREWALL ACTIVE','#55aaff',180);
+        popup(p.x,p.y-45,'+150 SHIELD | SHOTS CLEARED','#b6dfff',180);
         used=true;
     }
 
@@ -6352,6 +6424,10 @@ function initInfoScreen(){
             {key:'SPACE — Return by Death', desc:'Arm a 5-second window. If you would die inside it, you respawn INSTANTLY where you cast it, at FULL HP, with enemy bullets wiped. Mistime it and the save is gone.'},
             {key:'R — Unseen Hand', desc:'Shadowy hands seize every enemy within 400px, curl shut and drag them in for 5× damage each, then fling them.'},
         ]},
+        {id:'aibro',emoji:'🤖',name:'AI Bro',color:'#55aaff',stats:'Speed: Fast | HP: 250 | Regen: 4/s | Unlock: secret characters',abilities:[
+            {key:'SPACE — Random Patch', desc:'Randomly deploy one of four patches: +100 shield Firewall, 25% max HP repair, EMP damage and stun around you, or 5 seconds of Overclocked fire rate.'},
+            {key:'R — Firewall', desc:'Clear all enemy projectiles and gain 150 shield plus brief invulnerability.'},
+        ]},
         {id:'auramonster',emoji:'👹',name:'Aura Monster (Subaru variant)',color:'#9a5cff',stats:'Speed: Fast | HP: 250 | Regen: 4/s | Unlock: die as Subaru 5 times',abilities:[
             {key:'SPACE — Void Tearer (25s CD)', desc:'Tear a hole in the arena over the thickest cluster of enemies. Everything near it is dragged in and unmade in ~3 seconds (bosses are only dragged slowly and lose ~2.4% HP/s); the void also eats enemy bullets. It lasts 5.5s and is a solid wall to YOU — you cannot cross it, and it cannot open on top of you.'},
             {key:'R — Stairs Throw (17s CD)', desc:'Hurl a whole staircase down the lane with the most enemies. It steamrolls everything in its path (7× damage, stun, shove) then crashes down in a 210px shockwave (11× damage to anything it missed).'},
@@ -6360,7 +6436,7 @@ function initInfoScreen(){
     const grid=document.getElementById('infoGrid');
     if(!grid)return;
     grid.innerHTML='';
-    const SECRET_IDS=['kira','femboy','subaru','auramonster'];
+    const SECRET_IDS=['kira','femboy','subaru','aibro','auramonster'];
     CHAR_INFO.filter(c=>(secretsUnlocked||!SECRET_IDS.includes(c.id))).forEach(c=>{
         const card=document.createElement('div');
         card.className='char-info-card';
@@ -6461,6 +6537,7 @@ function startGame(c){
         blahblahblah:{primary:900, secondary:1500},
         subaru:     {primary:900,  secondary:1200},
         auramonster:{primary:1500, secondary:1000},
+        aibro:      {primary:900,  secondary:1200},
     };
     const charCd = cdMap[c.id] || {primary:1200, secondary:900};
     musicPlay(c.id);   // background music for this character
@@ -6538,6 +6615,7 @@ function updateHUD(){
         blahblahblah:{primary:'WORD BARRAGE',secondary:'CRINGE MONOLOGUE'},
         subaru:{primary:'RETURN BY DEATH',secondary:'UNSEEN HAND'},
         auramonster:{primary:'VOID TEARER',secondary:'STAIRS THROW'},
+        aibro:{primary:'RANDOM PATCH',secondary:'FIREWALL'},
     };
     const charId=state.player?state.player.config.id:'';
     const names=ABILITY_NAMES[charId]||{primary:'ABILITY',secondary:'SECONDARY'};

@@ -121,6 +121,457 @@
             font-size:11px;color:#fff;font-family:'Press Start 2P',cursive;
             border:3px solid;cursor:pointer;touch-action:none;
         }
+
+        /* Unified control-room interface */
+        :root {
+            color-scheme: dark;
+            --ui-bg: #07101c;
+            --ui-panel: rgba(10, 22, 36, 0.96);
+            --ui-panel-soft: rgba(18, 35, 53, 0.92);
+            --ui-line: rgba(130, 176, 202, 0.22);
+            --ui-muted: #8ca3b8;
+            --ui-text: #e8f1f7;
+            --ui-cyan: #62e5db;
+            --ui-blue: #70aaff;
+            --ui-gold: #ffd27b;
+            --ui-red: #ff7587;
+            --ui-radius: 14px;
+        }
+        body {
+            color: var(--ui-text);
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.02em;
+            background: #050b13;
+        }
+        button, input { font: inherit; }
+        button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
+            outline: 2px solid var(--ui-cyan);
+            outline-offset: 3px;
+        }
+        #game-container {
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(35, 84, 112, 0.22), transparent 58%),
+                #050b13;
+        }
+        .ui-layer {
+            padding: clamp(12px, 3vw, 32px);
+            box-sizing: border-box;
+            overflow: auto;
+            background: rgba(3, 8, 15, 0.58);
+            backdrop-filter: blur(7px);
+            -webkit-backdrop-filter: blur(7px);
+        }
+        .ui-layer.hidden { display: none !important; }
+        .menu-card {
+            position: relative;
+            box-sizing: border-box;
+            padding: clamp(18px, 3vw, 34px);
+            color: var(--ui-text);
+            text-align: left;
+            border: 1px solid var(--ui-line);
+            border-radius: 20px;
+            background:
+                linear-gradient(145deg, rgba(20, 39, 57, 0.98), rgba(7, 16, 28, 0.98) 62%),
+                var(--ui-panel);
+            box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255,255,255,0.06);
+            scrollbar-color: #3a647a transparent;
+        }
+        .menu-card::before {
+            content: "";
+            position: absolute;
+            inset: 0 18px auto;
+            height: 2px;
+            border-radius: 2px;
+            background: linear-gradient(90deg, transparent, var(--ui-cyan), #8aaeff, transparent);
+            opacity: 0.8;
+            pointer-events: none;
+        }
+        .menu-card h1, .menu-card h2 {
+            color: var(--ui-text) !important;
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            font-style: normal;
+            font-weight: 800;
+            letter-spacing: 0.13em;
+            line-height: 1.15;
+            text-shadow: none;
+        }
+        #mainMenu .menu-card {
+            width: min(1120px, 96%);
+            max-height: 95%;
+            padding: clamp(20px, 3vw, 38px);
+            text-align: center;
+        }
+        #mainMenu h1 {
+            font-size: clamp(28px, 5vw, 52px);
+            letter-spacing: 0.18em;
+            background: linear-gradient(100deg, #f3fbff 12%, var(--ui-cyan) 54%, #91b9ff 88%);
+            color: transparent !important;
+            background-clip: text;
+            -webkit-background-clip: text;
+        }
+        #mainMenu h1::after {
+            content: "SURVIVE THE SWARM";
+            display: block;
+            margin-top: 11px;
+            color: var(--ui-muted);
+            font: 700 10px/1.2 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.34em;
+        }
+        #mainMenu .menu-card > p {
+            margin: 0 0 18px;
+            color: #b7c8d6;
+            font-size: 11px;
+            letter-spacing: 0.32em;
+        }
+        #mainMenu .menu-card > .flex.justify-center.gap-4 {
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        #mainMenu .menu-card > .flex.justify-center.gap-4 > div {
+            padding: 9px 13px;
+            border: 1px solid var(--ui-line);
+            border-radius: 9px;
+            background: rgba(255,255,255,0.035);
+            color: var(--ui-muted);
+            font-size: 10px;
+            letter-spacing: 0.08em;
+        }
+        .char-grid {
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin: 18px 0;
+        }
+        .char-btn {
+            appearance: none;
+            min-width: 0;
+            min-height: 116px;
+            padding: 13px 10px;
+            color: var(--ui-text);
+            border: 1px solid var(--ui-line);
+            border-radius: 13px;
+            background: linear-gradient(150deg, rgba(27,48,66,0.96), rgba(10,21,34,0.96));
+            box-shadow: inset 0 1px rgba(255,255,255,0.045);
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            text-align: center;
+        }
+        .char-btn:disabled { filter: saturate(0.35); }
+        .char-btn:hover {
+            transform: translateY(-3px);
+            border-color: var(--ui-cyan);
+            box-shadow: 0 10px 24px rgba(36, 202, 200, 0.14), inset 0 1px rgba(255,255,255,0.08);
+        }
+        .char-icon { width: 52px; height: 52px; font-size: 2.45rem; }
+        .char-btn > div:nth-child(2) { font-size: 12px !important; color: var(--ui-text) !important; }
+        .char-btn > div:nth-child(3) {
+            color: var(--ui-muted) !important;
+            font-size: 10px !important;
+            line-height: 1.35;
+        }
+        .pause-btn, .toggle-btn {
+            min-height: 40px;
+            padding: 9px 13px;
+            color: var(--ui-text);
+            border: 1px solid var(--ui-line);
+            border-radius: 9px;
+            background: rgba(24, 43, 61, 0.88);
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            transition: transform 0.15s, background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .pause-btn:hover, .toggle-btn:hover {
+            transform: translateY(-1px);
+            border-color: var(--ui-cyan);
+            color: var(--ui-cyan);
+            background: rgba(34, 70, 87, 0.92);
+        }
+        .pause-btn.danger { color: #ffb1ba; border-color: rgba(255,117,135,0.45); }
+        .pause-btn.danger:hover { color: #fff; border-color: var(--ui-red); background: rgba(111,35,48,0.6); }
+        .toggle-btn { min-height: 34px; padding: 7px 11px; color: var(--ui-muted); }
+        .toggle-btn.active {
+            color: #071519;
+            border-color: var(--ui-cyan);
+            background: var(--ui-cyan);
+            box-shadow: 0 0 16px rgba(98,229,219,0.16);
+        }
+        #pauseMenu .menu-card { width: min(410px, 94vw); text-align: center; }
+        #pauseMenu .pause-btn { min-height: 46px; }
+        .vol-row {
+            padding: 13px;
+            color: var(--ui-text);
+            border: 1px solid var(--ui-line);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.035);
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+        }
+        .vol-row input[type=range] { accent-color: var(--ui-cyan); }
+        #settingsScreen .menu-card, #infoScreen .menu-card {
+            text-align: left;
+            max-height: 92vh;
+        }
+        #settingsScreen .menu-card { width: min(720px, 96vw) !important; }
+        #infoScreen .menu-card { width: min(1040px, 96vw) !important; }
+        #settingsScreen h2, #infoScreen h2 {
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--ui-line);
+        }
+        .set-sec {
+            margin: 22px 0 8px;
+            padding-bottom: 7px;
+            color: var(--ui-cyan);
+            border-bottom: 1px solid rgba(98,229,219,0.25);
+            font: 800 12px/1.3 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.16em;
+        }
+        .setting-row {
+            margin: 0;
+            padding: 13px 2px;
+            border-bottom: 1px solid rgba(255,255,255,0.055);
+            font: 700 12px/1.4 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.06em;
+        }
+        .setting-row > div:first-child > div:nth-child(2),
+        #abilityTargetHint { color: var(--ui-muted) !important; }
+        #settingsScreen .setting-row [style*="font-size:7px"] { font-size: 11px !important; }
+        .kb-row {
+            padding: 10px 2px;
+            color: #c4d2de;
+            border-color: rgba(255,255,255,0.07);
+            font: 700 12px/1.4 "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+        .kb-key {
+            color: var(--ui-cyan);
+            border: 1px solid var(--ui-line);
+            border-radius: 6px;
+            background: rgba(255,255,255,0.05);
+            font: 700 11px/1.2 "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+        .info-tabs {
+            position: sticky;
+            top: -1px;
+            z-index: 4;
+            justify-content: flex-start;
+            padding: 10px 0;
+            background: rgba(10,22,36,0.97);
+            border-bottom: 1px solid var(--ui-line);
+        }
+        .char-info-card {
+            padding: 14px;
+            border: 1px solid var(--ui-line);
+            border-radius: 12px;
+            background: linear-gradient(145deg, rgba(24,43,61,0.76), rgba(9,19,31,0.85));
+        }
+        .char-info-card [style*="font-size:7px"] { font-size: 12px !important; line-height: 1.55 !important; }
+        .char-info-card [style*="font-size:6px"] { font-size: 10px !important; line-height: 1.45 !important; }
+        .info-panel > div:first-child:not([id]) { font-size: 12px !important; color: var(--ui-muted) !important; }
+        .char-info-card:hover { border-color: rgba(98,229,219,0.6); }
+        .ability-key {
+            color: var(--ui-cyan);
+            border-color: rgba(98,229,219,0.25);
+            border-radius: 5px;
+            background: rgba(98,229,219,0.08);
+            font: 700 10px/1.35 "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+        .ability-desc { color: #c4d2de; font: 400 12px/1.55 "Trebuchet MS", "Segoe UI", sans-serif; }
+        .ability-row { gap: 9px; margin: 7px 0; }
+        .close-x {
+            width: 36px;
+            height: 36px;
+            color: var(--ui-muted);
+            border: 1px solid var(--ui-line);
+            border-radius: 10px;
+            background: #142638;
+            font: 700 18px/1 "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+        .close-x:hover { color: var(--ui-red); border-color: var(--ui-red); }
+        #infoPanel_changelog { color: #c4d2de; font: 400 12px/1.65 "Trebuchet MS", "Segoe UI", sans-serif; }
+        #infoPanel_changelog > div > div { font-size: 12px !important; }
+        #levelUpScreen .menu-card { width: min(520px, 94vw); text-align: left; }
+        #levelUpTitle { color: var(--ui-gold) !important; }
+        .upgrade-btn {
+            padding: 13px;
+            color: var(--ui-text);
+            border: 1px solid var(--ui-line);
+            border-radius: 11px;
+            background: linear-gradient(120deg, rgba(26,47,65,0.98), rgba(12,24,39,0.98));
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+        .upgrade-btn:hover { transform: translateX(3px); border-color: var(--ui-cyan); }
+        .upgrade-btn.rare { border-color: rgba(183,139,255,0.6); background: rgba(57,36,85,0.76); }
+        .upgrade-btn.legendary { border-color: rgba(255,210,123,0.75); background: rgba(70,54,24,0.72); }
+        #gameOverScreen .menu-card { width: min(520px, 94vw); text-align: center; }
+        #gameOverScreen h1 { color: var(--ui-red) !important; }
+        #gameOverScreen button {
+            min-width: 180px;
+            min-height: 48px;
+            color: #071519;
+            border: 0;
+            border-radius: 10px;
+            background: linear-gradient(105deg, var(--ui-cyan), #9af4ca);
+            font: 800 13px/1 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.12em;
+            cursor: pointer;
+        }
+        #hud { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+        #top-stats {
+            top: 16px;
+            left: 18px;
+            right: 18px;
+            gap: 10px;
+            align-items: flex-start;
+            color: var(--ui-muted);
+            font: 800 11px/1.2 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.1em;
+        }
+        #top-stats > div {
+            min-width: 118px;
+            padding: 11px 14px;
+            border: 1px solid var(--ui-line);
+            border-radius: 10px;
+            background: rgba(6,15,25,0.78);
+            box-shadow: 0 8px 22px rgba(0,0,0,0.18);
+        }
+        #top-stats > div:nth-child(2) { text-align: center; }
+        #top-stats > div:nth-child(3) { min-width: 220px; text-align: right; }
+        #top-stats span { color: var(--ui-text); }
+        #hpDisplay > span:first-child { width: min(170px, 35vw) !important; height: 14px !important; border: 1px solid rgba(255,117,135,0.65) !important; border-radius: 7px !important; }
+        .xp-bar-container {
+            top: 62px;
+            width: min(380px, 32vw);
+            height: 6px;
+            border: 0;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.14);
+            box-shadow: 0 2px 12px rgba(0,0,0,0.35);
+        }
+        #xp-fill { border-radius: inherit; background: linear-gradient(90deg, var(--ui-cyan), #74a8ff); }
+        #bossBar { top: 91px; width: min(640px, 68vw); }
+        #bossName {
+            color: #ffb88a !important;
+            font: 800 11px/1.2 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.12em;
+            text-shadow: 0 2px 7px #000;
+        }
+        #bossBarBg { height: 11px; border: 1px solid rgba(255,140,100,0.7); border-radius: 8px; background: rgba(12,6,9,0.85); }
+        #bossBarFill { height: 100%; border-radius: inherit; }
+        #cooldown-display {
+            right: 18px;
+            bottom: 18px;
+            min-width: 235px;
+            padding: 11px 14px;
+            text-align: left;
+            color: #bbcad5;
+            border: 1px solid var(--ui-line);
+            border-radius: 12px;
+            background: rgba(6,15,25,0.82);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+            font: 700 11px/1.8 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.04em;
+        }
+        #cooldown-display span { color: var(--ui-cyan) !important; }
+        #ultRow { color: var(--ui-gold) !important; }
+        #mindCtrlHud {
+            top: 105px;
+            left: 18px;
+            padding: 10px 13px;
+            color: #e7b6ff;
+            border: 1px solid rgba(207,133,255,0.6);
+            border-radius: 10px;
+            background: rgba(36,14,47,0.88);
+            font: 800 11px/1.5 "Trebuchet MS", "Segoe UI", sans-serif;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+        }
+        #mindCtrlHud #mcTimerLine { font: 700 10px/1.4 "Trebuchet MS", "Segoe UI", sans-serif !important; }
+        #bossTimerDisplay, #bossMultDisplay {
+            right: 18px !important;
+            bottom: 100px !important;
+            color: #ffc184 !important;
+            font: 700 10px/1.4 "Trebuchet MS", "Segoe UI", sans-serif !important;
+            text-shadow: 0 2px 6px #000;
+        }
+        #bossMultDisplay { bottom: 80px !important; }
+        #pounceIndicator { font: 800 14px/1.6 "Trebuchet MS", "Segoe UI", sans-serif; }
+        #ability-btn, #secondary-btn, #ult-btn {
+            width: 62px;
+            height: 62px;
+            color: var(--ui-text);
+            border: 1px solid rgba(255,255,255,0.36);
+            background: rgba(11,24,38,0.82);
+            box-shadow: 0 9px 22px rgba(0,0,0,0.35), inset 0 1px rgba(255,255,255,0.12);
+            backdrop-filter: blur(8px);
+            font: 800 16px/1 "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+        #ability-btn { border-color: rgba(98,229,219,0.7); }
+        #ability-btn.ready { background: rgba(31,107,105,0.72); border-color: var(--ui-cyan); box-shadow: 0 0 22px rgba(98,229,219,0.35); }
+        #secondary-btn { border-color: rgba(255,210,123,0.65); }
+        #secondary-btn.ready { background: rgba(109,79,31,0.72); border-color: var(--ui-gold); box-shadow: 0 0 18px rgba(255,210,123,0.28); }
+        #ult-btn { border-color: rgba(255,210,123,0.48); }
+        #ult-btn.ready { background: rgba(109,79,31,0.78); border-color: var(--ui-gold); box-shadow: 0 0 22px rgba(255,210,123,0.42); }
+        #mobile-controls { border-color: rgba(151,192,218,0.36); background: rgba(13,28,44,0.4); backdrop-filter: blur(3px); }
+        #joystick-knob { background: radial-gradient(circle at 35% 35%, #b4fff3, #3cb9b2); border-color: rgba(255,255,255,0.7); }
+        #mc-controls .mc-btn { font: 800 11px/1 "Trebuchet MS", "Segoe UI", sans-serif; backdrop-filter: blur(5px); }
+        #eyeToggle { color: var(--ui-cyan); filter: drop-shadow(0 2px 5px #000); }
+        #landscapeOverlay { color: var(--ui-text); background: #07101c; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+        #landscapeOverlay h2 { color: var(--ui-cyan); font: 800 18px/1.2 "Trebuchet MS", "Segoe UI", sans-serif; letter-spacing: 0.12em; }
+        #landscapeOverlay p { color: var(--ui-muted); font: 500 14px/1.7 "Trebuchet MS", "Segoe UI", sans-serif; }
+        #variantMenu {
+            box-sizing: border-box;
+            background: rgba(3,8,15,0.88) !important;
+            backdrop-filter: blur(9px);
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+        #variantMenu > div:first-child { font: 800 16px/1.3 "Trebuchet MS", "Segoe UI", sans-serif; letter-spacing: 0.1em; }
+        .ui-toast {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            z-index: 9999;
+            max-width: min(90vw, 560px);
+            padding: 12px 18px;
+            transform: translateX(-50%);
+            color: var(--toast-color, var(--ui-cyan));
+            border: 1px solid var(--toast-color, var(--ui-cyan));
+            border-radius: 10px;
+            background: rgba(7,16,28,0.96);
+            box-shadow: 0 12px 36px rgba(0,0,0,0.45), 0 0 22px color-mix(in srgb, var(--toast-color, var(--ui-cyan)) 22%, transparent);
+            font: 800 13px/1.4 "Trebuchet MS", "Segoe UI", sans-serif;
+            letter-spacing: 0.08em;
+            text-align: center;
+            pointer-events: none;
+            transition: opacity 0.6s;
+        }
+        @media (max-width: 700px) {
+            .ui-layer { padding: 10px; }
+            .menu-card { border-radius: 15px; }
+            #mainMenu .menu-card { width: 100%; max-height: 96%; }
+            .char-grid { grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 7px; }
+            .char-btn { min-height: 100px; padding: 9px 6px; }
+            .char-icon { width: 42px; height: 42px; font-size: 2rem; }
+            #top-stats { top: 8px; left: 8px; right: 8px; gap: 5px; font-size: 9px; }
+            #top-stats > div { min-width: 0; padding: 7px 8px; border-radius: 8px; }
+            #top-stats > div:nth-child(3) { min-width: 0; }
+            #hpDisplay > span:first-child { width: min(125px, 35vw) !important; }
+            .xp-bar-container { top: 48px; width: 42vw; height: 5px; }
+            #bossBar { top: 69px; width: 74vw; }
+            #bossName { font-size: 9px; }
+            #cooldown-display { right: 8px; bottom: 8px; min-width: 0; padding: 7px 9px; font-size: 9px; }
+            #mindCtrlHud { top: 79px; left: 8px; font-size: 9px; }
+            #bossTimerDisplay, #bossMultDisplay { right: 8px !important; bottom: 80px !important; font-size: 8px !important; }
+            #bossMultDisplay { bottom: 63px !important; }
+            #ability-btn { right: 15px; bottom: 132px; width: 54px; height: 54px; }
+            #secondary-btn { right: 17px; bottom: 76px; width: 48px; height: 48px; }
+            #ult-btn { right: 18px; bottom: 22px; width: 46px; height: 46px; }
+            .mobile-active #cooldown-display { left: 8px; right: auto; bottom: 8px; text-align: left; }
+            .setting-row { align-items: flex-start; }
+            .setting-row > div:last-child { justify-content: flex-start; }
+            .ability-row { flex-direction: column; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+        }
     </style>
 </head>
 <body>
@@ -6592,8 +7043,9 @@ function openVariantMenu(baseId){
     title.textContent=base.name.toUpperCase()+' — CHOOSE A VARIANT';
     const row=document.createElement('div');row.style.cssText='display:flex;gap:14px;flex-wrap:wrap;justify-content:center';
     list.forEach(c=>{
-        const b=document.createElement('div');b.className='char-btn';
+        const b=document.createElement('button');b.type='button';b.className='char-btn';
         if(!charUnlocked(c)){
+            b.disabled=true;
             b.style.cssText='width:200px;min-height:0;padding:14px 10px;opacity:0.55;cursor:not-allowed;border-color:#555';
             b.innerHTML=`<div class="char-icon"><span style="font-size:2rem;filter:grayscale(1)">🔒</span></div>
                 <div style="font-size:13px;font-weight:bold;color:#aaa;margin-top:4px">${c.variantName||c.name}</div>
@@ -6609,7 +7061,7 @@ function openVariantMenu(baseId){
         b.onclick=()=>{closeVariantMenu();startGame(c);};
         row.appendChild(b);
     });
-    const back=document.createElement('div');back.className='char-btn';
+    const back=document.createElement('button');back.type='button';back.className='char-btn';
     back.style.cssText='padding:8px 18px;font-size:8px;color:#aaa;min-height:0';back.textContent='← BACK';back.onclick=closeVariantMenu;
     ov.appendChild(title);ov.appendChild(row);ov.appendChild(back);document.body.appendChild(ov);
 }
@@ -6622,7 +7074,7 @@ function initMenu(){
     const grid=document.getElementById('charGrid');if(!grid)return;grid.innerHTML='';
     CHARACTERS.filter(c=>(!c.secret||secretsUnlocked)&&!c.variantOf).forEach(c=>{
         const vs=CHARACTERS.filter(x=>x.variantOf===c.id&&(!x.secret||secretsUnlocked)),nv=vs.length,nu=vs.filter(charUnlocked).length;
-        const b=document.createElement('div');b.className='char-btn';
+        const b=document.createElement('button');b.type='button';b.className='char-btn';
         b.innerHTML=`<div class="char-icon">${charIconHtml(c)}</div>
             <div style="font-size:8px;font-weight:bold;color:white">${c.name}</div>
             <div style="font-size:6px;color:${nv?c.abilityColor:'#888'}">${nv?'▼ '+(nu+1)+'/'+(nv+1)+' VARIANTS':c.desc}</div>`;
@@ -7047,7 +7499,8 @@ function checkLevelUnlocks(){
 }
 function showToast(msg,color){
     const d=document.createElement('div');
-    d.style.cssText='position:fixed;top:24px;left:50%;transform:translateX(-50%);padding:12px 20px;background:rgba(0,0,0,0.92);border:2px solid '+color+';color:'+color+';font-family:"Press Start 2P",monospace;font-size:11px;z-index:9999;border-radius:6px;box-shadow:0 0 22px '+color+';transition:opacity .6s;pointer-events:none;text-align:center';
+    d.className='ui-toast';
+    d.style.setProperty('--toast-color',color);
     d.textContent=msg;document.body.appendChild(d);
     setTimeout(()=>{d.style.opacity='0';},2400);setTimeout(()=>{if(d.remove)d.remove();},3100);
 }

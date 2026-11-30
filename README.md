@@ -31,7 +31,7 @@ The game includes settings for difficulty, ability targeting, display options, a
 ## Features
 
 - Several normal characters and variants, including secret characters
-- AI Bro, a secret cyber-themed character with randomized tech patches
+- AI Bro, a secret cyber-themed character with a damaging Neural Network, Firewall Breach, and System Reboot ultimate
 - Primary, secondary, and ultimate abilities
 - Noglin mind-control gameplay
 - Randomized upgrades and upgrade tiers

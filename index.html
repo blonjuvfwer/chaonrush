@@ -521,7 +521,7 @@ const CHARACTERS=[
     {id:'subaru',    name:"Subaru",        emoji:"🔄", img:assets.subaru, speed:10, hp:4, abilityColor:'#4488ff', secret:true,
      desc:"Return by Death", abilityDesc:"SPC: Return by Death | R: Unseen Hand"},
     {id:'aibro',     name:"AI Bro",        emoji:"🤖", speed:10, hp:5, abilityColor:'#55aaff', secret:true,
-     desc:"Random Tech", abilityDesc:"SPC: Random Patch | R: Firewall | F: System Reboot"},
+     desc:"Neural Network", abilityDesc:"SPC: Neural Network | R: Firewall Breach | F: System Reboot"},
     {id:'auramonster',name:"Aura Monster",  emoji:"👹", img:assets.auramonster, variantOf:'subaru', variantName:"Aura Monster", speed:9.5, hp:5, abilityColor:'#9a5cff',
      desc:"Void Tearer", abilityDesc:"SPC: Void Tearer | R: Stairs Throw | F: My Eyes Turn Red"},
 ];
@@ -730,6 +730,7 @@ let state={
     blahBarrage:null,
     blahCutscene:null,
     subaru_checkpoint:null,
+    aiBroFx:null,
 };
 
 // ── FIXED LOGICAL WORLD ──
@@ -939,7 +940,7 @@ const ULT_INFO={
     femboy:      {name:'GRAND FINALE',      color:'#ff88cc',icon:'🎀',dur:300,desc:'Spotlights, confetti and a stage-wide charm: every enemy is charmed to fight for you while pulses and a twirl wreck the room, ending in a finale blast.'},
     auramonster: {name:'MY EYES TURN RED',      color:'#ff4466',icon:'👁',dur:360,desc:'Ten colossal eyes tear open across the arena and hunt. Anything inside a gaze is paralysed and withers; the eyes blink-flash in turns for heavy damage, and the final all-seeing flash executes every non-boss below 40% HP and cripples the rest. You are invulnerable and faster for 6 seconds.'},
     subaru:      {name:'THE WORLD STOPS',   color:'#88bbff',icon:'⏱️',dur:300,desc:'Return by Death: restore full HP and stop time for 5 seconds. Enemies and bullets freeze while you move and shoot freely; time resumes with a 22% max HP burst.'},
-    aibro:       {name:'SYSTEM REBOOT',    color:'#55aaff',icon:'🤖',dur:300,desc:'Reboot for 5 seconds: you are invulnerable and overclocked, firing automatically at 4x speed while damaging pulse waves ripple through the arena. Every pulse hurts enemies and clears nearby hostile projectiles.'},
+    aibro:       {name:'SYSTEM REBOOT',    color:'#55aaff',icon:'🤖',dur:300,desc:'For 5 seconds, become invulnerable and overclocked: fire 4× faster while arena-wide data pulses damage enemies and erase hostile shots. Orbiting holographic rings build to a full-arena Firewall Breach.'},
 };
 // v2.1: cooldowns only start once the effect is over. Shown as "-" on the HUD (this replaces the old ACTIVE label for ultimates too).
 function cdFrozenNow(){
@@ -1054,6 +1055,99 @@ function handDraw(){
             ctx.beginPath();ctx.ellipse(0,2,13,11,0,0,6.2832);ctx.fill();ctx.stroke();
             ctx.restore();
         }
+    }
+    ctx.restore();
+}
+function aiBroDraw(){
+    const p=state.player,fx=state.aiBroFx,fc=state.frameCount;
+    if(p&&p.config.id==='aibro'&&p._aiOverclock>0){
+        ctx.save();ctx.translate(p.x,p.y);ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+        const pulse=0.5+0.5*Math.sin(fc*0.22);
+        for(let i=0;i<3;i++){
+            ctx.globalAlpha=0.24+pulse*0.12;ctx.strokeStyle=i===1?'#e6fbff':'#55aaff';ctx.lineWidth=i===1?2:1.5;
+            ctx.beginPath();ctx.ellipse(0,0,38+i*8,24+i*8,fc*0.025*(i%2?1:-1),0,6.2832);ctx.stroke();
+        }
+        for(let i=0;i<6;i++){
+            const a=fc*0.045+i*6.2832/6,r=54+Math.sin(fc*0.08+i)*5;
+            ctx.globalAlpha=0.8;ctx.fillStyle=i%2?'#e6fbff':'#55aaff';ctx.shadowBlur=12;ctx.shadowColor='#55aaff';
+            ctx.fillRect(Math.cos(a)*r-2,Math.sin(a)*r-2,4,4);
+        }
+        ctx.restore();
+    }
+    if(!fx)return;
+    const t=fc-fx.t0;
+    if(t>fx.dur){state.aiBroFx=null;return;}
+    const fade=Math.min(1,t/5,(fx.dur-t)/12),ease=1-Math.pow(1-Math.min(1,t/24),3);
+    ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
+    if(fx.kind==='net'){
+        for(let i=0;i<fx.nodes.length;i++){
+            const n=fx.nodes[i],beam=Math.max(0,Math.min(1,(t-i*1.7)/10));
+            if(beam>0){
+                const mx=(fx.x+n.x)/2+Math.sin(i*2.7+t*0.08)*24,my=(fx.y+n.y)/2+Math.cos(i*1.9+t*0.07)*24;
+                ctx.globalAlpha=fade*0.22*beam;ctx.strokeStyle='#55aaff';ctx.lineWidth=16;ctx.shadowBlur=24;ctx.shadowColor='#55aaff';
+                ctx.beginPath();ctx.moveTo(fx.x,fx.y);ctx.quadraticCurveTo(mx,my,n.x,n.y);ctx.stroke();
+                ctx.globalAlpha=fade*0.92*beam;ctx.strokeStyle='#e7fcff';ctx.lineWidth=2;
+                ctx.beginPath();ctx.moveTo(fx.x,fx.y);ctx.quadraticCurveTo(mx,my,n.x,n.y);ctx.stroke();
+                const q=Math.min(1,beam*1.35),sx=fx.x+(mx-fx.x)*q,sy=fx.y+(my-fx.y)*q;
+                ctx.globalAlpha=fade;ctx.fillStyle='#ffffff';ctx.shadowBlur=16;ctx.beginPath();ctx.arc(sx,sy,3.2,0,6.2832);ctx.fill();
+            }
+            const pulse=(t-i*2.2)/30;
+            if(pulse>=0&&pulse<=1){
+                const r=12+pulse*44;
+                ctx.globalAlpha=fade*(1-pulse)*0.9;ctx.strokeStyle=n.boss?'#efffff':'#55aaff';ctx.lineWidth=2.5;
+                ctx.shadowBlur=15;ctx.shadowColor='#55aaff';ctx.beginPath();ctx.arc(n.x,n.y,r,0,6.2832);ctx.stroke();
+                ctx.globalAlpha=fade*(1-pulse)*0.18;ctx.fillStyle='#55aaff';ctx.beginPath();ctx.arc(n.x,n.y,r*0.7,0,6.2832);ctx.fill();
+            }
+            if(t<18){
+                ctx.globalAlpha=fade*0.85;ctx.strokeStyle='#b9f4ff';ctx.lineWidth=2;ctx.shadowBlur=12;ctx.shadowColor='#55aaff';
+                ctx.beginPath();ctx.arc(n.x,n.y,25,fc*0.04+i,fc*0.04+i+Math.PI*1.25);ctx.stroke();
+                ctx.fillStyle='#eaffff';ctx.font='10px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✦',n.x,n.y);
+            }
+        }
+        const pulse=0.5+0.5*Math.sin(t*0.35);
+        ctx.globalAlpha=fade*(1-t/fx.dur)*0.45;ctx.strokeStyle='#55aaff';ctx.lineWidth=2;ctx.shadowBlur=18;ctx.shadowColor='#55aaff';
+        ctx.beginPath();ctx.arc(fx.x,fx.y,24+pulse*7,0,6.2832);ctx.stroke();
+    }else if(fx.kind==='firewall'){
+        const r=fx.radius*ease;
+        ctx.globalAlpha=fade*0.16;ctx.fillStyle='#36aaff';ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,6.2832);ctx.fill();
+        for(let i=0;i<4;i++){
+            const rr=Math.max(1,r-i*19),rotation=fc*0.012*(i%2?1:-1);
+            ctx.globalAlpha=fade*(i===0?0.86:0.34);ctx.strokeStyle=i===0?'#eaffff':i%2?'#52c9ff':'#467cff';
+            ctx.lineWidth=i===0?3:1.5;ctx.shadowBlur=i===0?22:12;ctx.shadowColor='#55aaff';
+            ctx.beginPath();ctx.arc(fx.x,fx.y,rr,rotation+i*0.55,rotation+i*0.55+5.25);ctx.stroke();
+        }
+        const spokes=18;
+        for(let i=0;i<spokes;i++){
+            const a=i/spokes*6.2832+fc*0.008,inner=r*0.72,outer=r*(0.91+0.06*Math.sin(fc*0.08+i));
+            ctx.globalAlpha=fade*0.56;ctx.strokeStyle=i%3?'#54baff':'#ddfbff';ctx.lineWidth=i%3?1.5:2.5;
+            ctx.beginPath();ctx.moveTo(fx.x+Math.cos(a)*inner,fx.y+Math.sin(a)*inner);ctx.lineTo(fx.x+Math.cos(a)*outer,fx.y+Math.sin(a)*outer);ctx.stroke();
+        }
+        for(let i=0;i<fx.nodes.length;i++){
+            const n=fx.nodes[i],a=i/fx.nodes.length*6.2832+fc*0.06,rr=20+Math.min(1,t/8)*36;
+            ctx.globalAlpha=fade*0.8;ctx.strokeStyle='#c9f8ff';ctx.lineWidth=2;ctx.shadowBlur=14;ctx.shadowColor='#55aaff';
+            ctx.beginPath();ctx.arc(n.x,n.y,rr,0,6.2832);ctx.stroke();
+            ctx.globalAlpha=fade;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(n.x+Math.cos(a)*rr,n.y+Math.sin(a)*rr,3,0,6.2832);ctx.fill();
+        }
+        if(t<24){
+            ctx.globalAlpha=fade*(1-t/30);ctx.strokeStyle='#eaffff';ctx.lineWidth=3;ctx.shadowBlur=26;ctx.shadowColor='#55aaff';
+            ctx.beginPath();ctx.arc(fx.x,fx.y,38+t*9,0,6.2832);ctx.stroke();
+        }
+    }else if(fx.kind==='reboot'){
+        const pulse=0.5+0.5*Math.sin(t*0.24);
+        for(let i=0;i<5;i++){
+            const a=fc*0.025*(i%2?1:-1)+i*1.2566,r=72+i*16;
+            ctx.globalAlpha=fade*0.46;ctx.strokeStyle=i%2?'#b7eeff':'#55aaff';ctx.lineWidth=1.5;
+            ctx.beginPath();ctx.ellipse(fx.x,fx.y,r,r*0.42,a,0,6.2832);ctx.stroke();
+            const x=fx.x+Math.cos(a)*r,y=fx.y+Math.sin(a)*r*0.42;
+            ctx.fillStyle='#eaffff';ctx.shadowBlur=14;ctx.shadowColor='#55aaff';ctx.fillRect(x-2,y-2,4,4);
+        }
+        if(fx.pulse>0){
+            const r=fx.pulse*ease;
+            ctx.globalAlpha=fade*(1-ease)*0.8;ctx.strokeStyle='#e9fcff';ctx.lineWidth=4;ctx.shadowBlur=26;ctx.shadowColor='#55aaff';
+            ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,6.2832);ctx.stroke();
+        }
+        ctx.globalAlpha=fade*(0.48+pulse*0.2);ctx.strokeStyle='#55aaff';ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(fx.x,fx.y,54+pulse*9,fc*0.035,fc*0.035+4.8);ctx.stroke();
     }
     ctx.restore();
 }
@@ -1541,19 +1635,18 @@ const ULT_IMPL={};
 ULT_IMPL.aibro={
     start(F,p,d){
         d.pulse=0;
+        state.aiBroFx={kind:'reboot',x:p.x,y:p.y,t0:state.frameCount,dur:F.dur,pulse:2200};
         p._aiOverclock=300;
-        p._aiBaseAtkSpeed=p.atkSpeed;
-        p.atkSpeed=Math.max(3,Math.floor(p.atkSpeed/4));
-        fxFlash('#55aaff',0.7,12);fxShake(10);addRing(p.x,p.y,900,38,'#55aaff',5);
-        popup(p.x,p.y-70,'🤖 SYSTEM REBOOT','#55aaff',150);
+        fxFlash('#55aaff',0.7,12);fxShake(10);addRing(p.x,p.y,2200,38,'#55aaff',5);
+        popup(p.x,p.y-70,'SYSTEM REBOOT // LET’S COOK!','#55aaff',150);
     },
     run(F,p,d,t){
         p.invul=Math.max(p.invul,2);
         p._aiOverclock=Math.max(p._aiOverclock||0,1);
-        if(p.atkCooldown>1)p.atkCooldown--;
         if(t%30===0){
             d.pulse++;
-            const R=260;
+            const R=2200;
+            state.aiBroFx={kind:'reboot',x:p.x,y:p.y,t0:state.frameCount,dur:36,pulse:R};
             addRing(p.x,p.y,R,16,'#55aaff',4);
             for(const e of liveTargets()){
                 if((e.x-p.x)**2+(e.y-p.y)**2<R*R)ultHurt(e,0.035,0.012,p.damage*3,'🤖','#55aaff');
@@ -1566,9 +1659,9 @@ ULT_IMPL.aibro={
     },
     end(F,p,d){
         p._aiOverclock=0;
-        p.atkSpeed=p._aiBaseAtkSpeed||p.atkSpeed;
         allTargets().forEach(e=>{if(e.hp>0)ultHurt(e,0.08,0.018,p.damage*3,'REBOOT','#55aaff');});
-        addRing(p.x,p.y,700,30,'#55aaff',6);fxFlash('#88ccff',0.7,14);fxShake(14);
+        state.aiBroFx={kind:'firewall',x:p.x,y:p.y,t0:state.frameCount,dur:40,radius:2200,nodes:[]};
+        addRing(p.x,p.y,2200,30,'#55aaff',6);fxFlash('#88ccff',0.7,14);fxShake(14);
     },
 };
 ULT_IMPL.arsonist={
@@ -3887,31 +3980,24 @@ function triggerAbility(){
         fxBurst(p.x,p.y,16,'#6aa0ff',2,8,22,2.6,{trail:false});
         p.invul=Math.max(p.invul,30);
         used=true;
-    } else if(p.config.id==='aibro'){
-        const roll=Math.floor(Math.random()*4);
-        if(roll===0){
-            p.shield=(p.shield||0)+100;
-            addRing(p.x,p.y,220,24,'#55aaff',5);popup(p.x,p.y-70,'PATCH: FIREWALL +100','#55aaff',180);
-        }else if(roll===1){
-            p.hp=Math.min(p.maxHp,p.hp+p.maxHp*0.25);
-            addRing(p.x,p.y,180,20,'#88ffaa',4);popup(p.x,p.y-70,'PATCH: AUTO-HEAL','#88ffaa',180);updateHUD();
-        }else if(roll===2){
-            let hit=0;
-            for(const e of liveTargets()){
-                if((e.x-p.x)**2+(e.y-p.y)**2<400*400){
-                    e.stunned=Math.max(e.stunned||0,e.isBoss?40:180);
-                    e.hp=Math.max(0,e.hp-p.damage*(e.isBoss?1.5:4));
-                    hit++;
-                    if(e.hp<=0)killAny(e);
-                }
-            }
-            state.enemyBullets=state.enemyBullets.filter(b=>(b.x-p.x)**2+(b.y-p.y)**2>400*400);
-            fxFlash('#55aaff',0.35,8);addRing(p.x,p.y,400,26,'#55aaff',5);popup(p.x,p.y-70,'PATCH: EMP '+hit+' HITS','#55aaff',180);
-        }else{
-            p._aiOverclock=300;
-            addRing(p.x,p.y,260,20,'#55aaff',4);popup(p.x,p.y-70,'PATCH: OVERCLOCK 5s','#55aaff',180);
+    }else if(p.config.id==='aibro'){
+        const targets=liveTargets().filter(e=>(e.x-p.x)**2+(e.y-p.y)**2<=560*560)
+            .sort((a,b)=>(a.x-p.x)**2+(a.y-p.y)**2-((b.x-p.x)**2+(b.y-p.y)**2));
+        const tagged=targets.slice(0,8);
+        state.aiBroFx={kind:'net',x:p.x,y:p.y,t0:state.frameCount,dur:48,nodes:tagged.map(e=>({x:e.x,y:e.y,boss:!!e.isBoss}))};
+        for(const e of tagged){
+            const dmg=p.damage*(e.isBoss?1.15:4.2);
+            e.hp=Math.max(0,e.hp-dmg);e.stunned=Math.max(e.stunned||0,e.isBoss?36:90);
+            spawnBlood(e.x,e.y,e.isBoss?8:5);addRing(e.x,e.y,e.isBoss?64:38,14,'#55aaff',2.5);
+            popup(e.x,e.y-(e.isBoss?54:28),`✦ -${Math.floor(dmg)}`,e.isBoss?'#c6f4ff':'#55aaff',95);
+            if(e.hp<=0)killAny(e);
         }
-        fxBurst(p.x,p.y,18,'#55aaff',2,9,24,2.6,{trail:false});
+        if(state.boss)updateBossBar();
+        const quips=['I got you, boss!','Network’s up. Targets are toast.','Trust me, I read the patch notes.'];
+        popup(p.x,p.y-72,tagged.length?`NEURAL NETWORK // ${tagged.length} TAGGED`:'NEURAL NETWORK // SCANNING', '#55aaff',170);
+        popup(p.x,p.y-48,quips[Math.floor(Math.random()*quips.length)],'#b9efff',105);
+        addRing(p.x,p.y,560,26,'#55aaff',3.5);fxFlash('#55aaff',0.25,8);
+        fxBurst(p.x,p.y,24,'#55aaff',2,8,24,2.8,{trail:false});
         used=true;
     }
 
@@ -4112,13 +4198,23 @@ function triggerSecondary(){
         popup(p.x,p.y-55,'🌀 UNSEEN HAND!','#4488ff',200);
         used=true;
     } else if(p.config.id==='aibro'){
+        const RANGE=420,R2=RANGE*RANGE;
+        const targets=liveTargets().filter(e=>(e.x-p.x)**2+(e.y-p.y)**2<=R2);
         p.shield=(p.shield||0)+150;
         p.invul=Math.max(p.invul,120);
         state.enemyBullets=[];
+        state.aiBroFx={kind:'firewall',x:p.x,y:p.y,t0:state.frameCount,dur:42,radius:RANGE,nodes:targets.slice(0,18).map(e=>({x:e.x,y:e.y,boss:!!e.isBoss}))};
+        for(const e of targets){
+            const dmg=p.damage*(e.isBoss?0.8:2.7);
+            e.hp=Math.max(0,e.hp-dmg);e.stunned=Math.max(e.stunned||0,e.isBoss?24:48);
+            spawnBlood(e.x,e.y,e.isBoss?5:3);popup(e.x,e.y-(e.isBoss?48:25),`⌁ -${Math.floor(dmg)}`,'#8bdfff',90);
+            if(e.hp<=0)killAny(e);
+        }
+        if(state.boss)updateBossBar();
         addRing(p.x,p.y,520,30,'#55aaff',6);addRing(p.x,p.y,280,20,'#b6dfff',4);
-        fxFlash('#55aaff',0.35,10);fxShake(8);
-        popup(p.x,p.y-70,'FIREWALL ACTIVE','#55aaff',180);
-        popup(p.x,p.y-45,'+150 SHIELD | SHOTS CLEARED','#b6dfff',180);
+        fxFlash('#55aaff',0.42,12);fxShake(8);fxBurst(p.x,p.y,34,'#9beaff',2.5,10,30,3,{trail:false});
+        popup(p.x,p.y-70,'FIREWALL BREACH!','#55aaff',180);
+        popup(p.x,p.y-45,`+150 SHIELD // ${targets.length} FRIED`,'#b6dfff',180);
         used=true;
     }
 
@@ -6064,6 +6160,7 @@ function gameRender(){
         handDraw();
         chocoDraw();
         voltDraw();
+        aiBroDraw();
 
         // Lightning
         // Lightning effects - update life and remove dead ones
@@ -6425,8 +6522,9 @@ function initInfoScreen(){
             {key:'R — Unseen Hand', desc:'Shadowy hands seize every enemy within 400px, curl shut and drag them in for 5× damage each, then fling them.'},
         ]},
         {id:'aibro',emoji:'🤖',name:'AI Bro',color:'#55aaff',stats:'Speed: Fast | HP: 250 | Regen: 4/s | Unlock: secret characters',abilities:[
-            {key:'SPACE — Random Patch', desc:'Randomly deploy one of four patches: +100 shield Firewall, 25% max HP repair, EMP damage and stun around you, or 5 seconds of Overclocked fire rate.'},
-            {key:'R — Firewall', desc:'Clear all enemy projectiles and gain 150 shield plus brief invulnerability.'},
+            {key:'SPACE — Neural Network (15s CD)', desc:'Your AI buddy tags up to 8 nearby enemies with glowing data sigils, then lashes them with neon arcs for 4.2× damage (bosses take 1.15×) and a brief stun. No dice rolls: every cast is an attack.'},
+            {key:'R — Firewall Breach (20s CD)', desc:'Flash a 420px firewall nova: erase hostile shots, gain 150 shield and 2 seconds of invulnerability, then fry nearby enemies for 2.7× damage (bosses take 0.8×).'},
+            {key:'F — System Reboot', desc:'For 5 seconds, become invulnerable and fire 4× faster. Pulses sweep the full arena, damaging enemies and deleting hostile shots, before a final Firewall Breach.'},
         ]},
         {id:'auramonster',emoji:'👹',name:'Aura Monster (Subaru variant)',color:'#9a5cff',stats:'Speed: Fast | HP: 250 | Regen: 4/s | Unlock: die as Subaru 5 times',abilities:[
             {key:'SPACE — Void Tearer (25s CD)', desc:'Tear a hole in the arena over the thickest cluster of enemies. Everything near it is dragged in and unmade in ~3 seconds (bosses are only dragged slowly and lose ~2.4% HP/s); the void also eats enemy bullets. It lasts 5.5s and is a solid wall to YOU — you cannot cross it, and it cannot open on top of you.'},
@@ -6568,6 +6666,7 @@ function startGame(c){
         blahBarrage:null,     // BlahBlahBlah: word barrage state
         blahCutscene:null,    // BlahBlahBlah: cutscene
         subaru_checkpoint:null,// Subaru: saved checkpoint
+        aiBroFx:null,
     };
     document.querySelectorAll('.ui-layer').forEach(el=>el.classList.add('hidden'));
     document.getElementById('hud').classList.remove('hidden');
@@ -6615,7 +6714,7 @@ function updateHUD(){
         blahblahblah:{primary:'WORD BARRAGE',secondary:'CRINGE MONOLOGUE'},
         subaru:{primary:'RETURN BY DEATH',secondary:'UNSEEN HAND'},
         auramonster:{primary:'VOID TEARER',secondary:'STAIRS THROW'},
-        aibro:{primary:'RANDOM PATCH',secondary:'FIREWALL'},
+        aibro:{primary:'NEURAL NETWORK',secondary:'FIREWALL BREACH'},
     };
     const charId=state.player?state.player.config.id:'';
     const names=ABILITY_NAMES[charId]||{primary:'ABILITY',secondary:'SECONDARY'};

@@ -287,11 +287,13 @@
             <div id="enemyGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px"></div>
             </div>
             <div id="infoPanel_abilities" class="info-panel hidden">
+                <div style="font-size:7px;line-height:1.8;color:#8a8aa8;margin-bottom:10px">Flat damage from offensive abilities scales by <span style="color:#ffd700">5% per player level</span> after Level 1. Damage based on enemy max HP already scales with enemy health and is unchanged; executions, utility effects, and ordinary gunfire are unchanged.</div>
                 <div style="display:grid;grid-template-columns:1fr;gap:8px" id="infoGrid"></div>
             </div>
             <div id="infoPanel_changelog" class="info-panel hidden">
 <div style="text-align:left;font-size:8px;line-height:2">
                 <div style="color:#ffd700;font-size:10px;margin-bottom:6px">▶ v2.5 — Current</div>
+                <div style="color:#ccc;padding-left:8px;margin-bottom:2px">• Flat damage from offensive abilities now scales by 5% per player level after Level 1. Enemy-max-HP damage, executions, utility abilities and ordinary gunfire are unchanged.</div>
                 <div style="color:#ccc;padding-left:8px;margin-bottom:2px">• NEW: <b>background music</b> — every character now has their own looping theme that plays during their run. The music <b>pauses whenever the game is paused</b> (including Settings / Info opened from the pause menu, or when the tab is hidden) and resumes when you do, and fades out when you die. Mute it with <b>M</b> at any moment, the <b>🔊 MUSIC</b> button on the main menu / pause menu, or the Music setting — your choice is remembered.</div>
                 <div style="color:#ccc;padding-left:8px;margin-bottom:2px">• Aura Monster has a brand-new theme track.</div>
                 <div style="color:#ccc;padding-left:8px;margin-bottom:2px">• NEW: <b>music volume slider</b> in the pause menu — your volume is remembered between sessions.</div>
@@ -1156,7 +1158,7 @@ function aiBroDraw(){
 function liveTargets(){const a=[],en=state.enemies;for(let i=0;i<en.length;i++){const e=en[i];if(e.hp>0&&inArena(e))a.push(e);}const b=state.boss;if(b&&b.hp>0&&inArena(b))a.push(b);return a;}
 function ultHurt(e,pctN,pctB,minDmg,tag,col){
     if(!e||e.hp<=0)return;
-    const dmg=Math.max(minDmg||0,e.maxHp*(e.isBoss?pctB:pctN));
+    const dmg=Math.max(scaleAbilityDamage(minDmg||0),e.maxHp*(e.isBoss?pctB:pctN));
     e.hp=Math.max(0,e.hp-dmg);
     if(Math.random()<0.5)spawnBlood(e.x,e.y,2);   // ults tick many times a second: half the blood, same look
     if(tag&&(e.isBoss||Math.random()<0.3))popup(e.x,e.y-22,tag+'-'+Math.floor(dmg),col||'#fff',50);
@@ -1263,6 +1265,9 @@ function ultDraw(){
 //  ARSONIST (v1.3): burning, oil, molotovs, fire pools
 // ═══════════════════════════════════════════════════
 const FIRE_COLS=['#ff3300','#ff6a00','#ff9900','#ffcc33','#fff0a0'];
+function scaleAbilityDamage(damage){
+    return damage*(1+Math.max(0,state.lvl-1)*0.05);
+}
 function hurtFlat(e,dmg,tag,col){
     if(!e||e.hp<=0)return;
     e.hp=Math.max(0,e.hp-dmg);
@@ -1279,7 +1284,7 @@ function igniteEnemy(e,dur){
     if(!was)fxBurst(e.x,e.y,6,'#ff7a00',1,5,18,2.6,{g:-0.05,trail:false});
     return !was;
 }
-// Burn damage scales with the player's damage (so damage upgrades boost it); oiled targets take double.
+// Burn damage scales with player damage and level; oiled targets take double.
 function burnTick(){
     const p=state.player;
     if(!p||!state.fireOn)return;   // nothing burning / oiled / flying: skip all work (v2.0: burning also works for Coolioioio's minigun embers)
@@ -1294,7 +1299,7 @@ function burnTick(){
         e.burn.tick++;
         if(e.burn.tick>=24){
             e.burn.tick=0;
-            const dmg=p.damage*1.5*(e.oil>0?2:1)+(e.isBoss?e.maxHp*0.002:0);
+            const dmg=scaleAbilityDamage(p.damage*1.5*(e.oil>0?2:1))+(e.isBoss?e.maxHp*0.002:0);
             e.hp=Math.max(0,e.hp-dmg);
             if(e.isBoss||Math.random()<0.5)popup(e.x,e.y-24,'🔥-'+Math.floor(dmg),e.oil>0?'#ffcc33':'#ff8833',45);
             if(e===state.boss)updateBossBar();
@@ -1323,7 +1328,7 @@ function burnTick(){
                 const R=105;
                 for(const o of list){
                     if(o.hp<=0||(o.x-m.tx)**2+(o.y-m.ty)**2>R*R)continue;
-                    igniteEnemy(o,360);hurtFlat(o,p.damage*1.5,'🍾','#ff9933');
+                    igniteEnemy(o,360);hurtFlat(o,scaleAbilityDamage(p.damage*1.5),'🍾','#ff9933');
                 }
                 state.firePools=state.firePools||[];state.firePools.push({x:m.tx,y:m.ty,r:R,t:240});
                 addRing(m.tx,m.ty,R+20,18,'#ff6a00',5);addRing(m.tx,m.ty,R*0.6,12,'#ffe066',3);
@@ -1615,7 +1620,7 @@ function arsonDraw(){
 function infernoImpact(F,p,d,x,y){
     const main=d.tgt&&d.tgt.hp>0?d.tgt:null;
     // MASSIVE hit on the target, 1/4 of it to everything nearby
-    const base=Math.max(p.damage*72,main?main.maxHp*(main.isBoss?0.4:0.9):0);   // v1.8: hits harder
+    const base=Math.max(scaleAbilityDamage(p.damage*72),main?main.maxHp*(main.isBoss?0.4:0.9):0);   // v1.8: hits harder
     if(main){popup(main.x,main.y-50,'☄ -'+Math.floor(base),'#ffcc33',120);hurtFlat(main,base);}
     for(const o of allTargets()){
         if(o===main||o.hp<=0||(o.x-x)**2+(o.y-y)**2>280*280)continue;
@@ -1700,7 +1705,7 @@ ULT_IMPL.arsonist={
                     if((e.x-d.fx)**2+(e.y-d.fy)**2<r*r){
                         d.hit.add(e);igniteEnemy(e,420);
                         fxBurst(e.x,e.y,10,'#ffaa33',2,9,20,2.8);
-                        hurtFlat(e,Math.max(p.damage*4,e.maxHp*0.06),'🔥','#ff8833');
+                        hurtFlat(e,Math.max(scaleAbilityDamage(p.damage*4),e.maxHp*0.06),'🔥','#ff8833');
                     }
                 }
             }
@@ -2092,7 +2097,7 @@ function swordTick(p){
         let rel=(Math.atan2(dy,dx)-S.sa)*S.dir;rel=((rel%CH_TAU)+CH_TAU)%CH_TAU;
         if(rel>lim||rel>S.arc+0.1)continue;
         S.hit.add(e);
-        const crit=Math.random()*100<p.crit,dmg=p.damage*S.mul*(crit?2:1);
+        const crit=Math.random()*100<p.crit,dmg=scaleAbilityDamage(p.damage*S.mul*(crit?2:1));
         fxBurst(e.x,e.y,S.idx===2?14:8,crit?'#ffe066':'#ffd9a0',2,9,18,2.6);addRing(e.x,e.y,S.idx===2?90:55,10,'#ffcc66',3);
         if(S.idx===2)fxShake(9);else fxShake(3);
         hurtFlat(e,dmg,'⚔️','#ffcc66');
@@ -2170,7 +2175,7 @@ function towerTick(p){
                 for(let q=0;q<nA&&A2.length<260;q++){
                     const crit=Math.random()*100<p.crit,an=t.ang+(q-(nA-1)/2)*0.17;
                     const hs=new Set();
-                    A2.push({x:t.x,y:t.y-44,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,dmg:p.damage*1.6*(crit?2:1),life:70,pierce:pr,crit:crit,hs:hs,hitSet:hs,r:ar,home:p.homing||0});
+                    A2.push({x:t.x,y:t.y-44,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,dmg:scaleAbilityDamage(p.damage*1.6*(crit?2:1)),life:70,pierce:pr,crit:crit,hs:hs,hitSet:hs,r:ar,home:p.homing||0});
                 }
                 t.recoil=4;
             }
@@ -2354,7 +2359,7 @@ function voltStart(p,ang,target){
     let dist=560;
     if(target){const d=Math.hypot(target.x-p.x,target.y-p.y);dist=Math.max(520,Math.min(900,d+170));}
     const sp=42;
-    state.voltTackle={vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,speed:sp,dist:dist,travel:0,t:0,dmg:p.damage*8,hit:new Set(),trail:[],ang:ang};
+    state.voltTackle={vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,speed:sp,dist:dist,travel:0,t:0,dmg:scaleAbilityDamage(p.damage*8),hit:new Set(),trail:[],ang:ang};
     p.invul=Math.max(p.invul,Math.ceil(dist/sp)+30);
     popup(p.x,p.y-34,'⚡ VOLT TACKLE!','#ffff00',90);
     fxFlash('#ffee55',0.22,6);fxShake(6);addRing(p.x,p.y,110,12,'#ffee55',4);
@@ -2407,7 +2412,7 @@ function voltTick(){
         for(let i=F.length-1;i>=0;i--){
             const f=F[i];f.life--;
             if(tick&&f.life>0&&p&&p.config.id==='pikachu'){
-                for(let k=0;k<tg.length;k++){const e=tg[k];if(e.hp<=0||state.frameCount-(e._vfT||-99)<12)continue;const dx=e.x-f.x,dy=e.y-f.y;if(dx*dx+dy*dy<4900){e._vfT=state.frameCount;e.stunned=Math.max(e.stunned||0,e.isBoss?0:20);hurtFlat(e,p.damage*1.6,'⚡','#ffee55');}}
+                for(let k=0;k<tg.length;k++){const e=tg[k];if(e.hp<=0||state.frameCount-(e._vfT||-99)<12)continue;const dx=e.x-f.x,dy=e.y-f.y;if(dx*dx+dy*dy<4900){e._vfT=state.frameCount;e.stunned=Math.max(e.stunned||0,e.isBoss?0:20);hurtFlat(e,scaleAbilityDamage(p.damage*1.6),'⚡','#ffee55');}}
             }
             if(f.life<=0){F[i]=F[F.length-1];F.pop();}
         }
@@ -2615,7 +2620,7 @@ ULT_IMPL.coolioioio={
             const n=volleyN(p),vm=p.bulletSpeedMult||1,c=Math.cos(d.aim),s=Math.sin(d.aim);
             for(let i=0;i<n;i++){
                 const ang=d.aim+(i-(n-1)/2)*0.2+(Math.random()-.5)*0.05,crit=Math.random()*100<p.crit;
-                const b=new Bullet(p.x+c*40,p.y+s*40,ang,p.damage*6*(crit?2:1),p.bSize+1,crit,1);
+                const b=new Bullet(p.x+c*40,p.y+s*40,ang,scaleAbilityDamage(p.damage*6*(crit?2:1)),p.bSize+1,crit,1);
                 b.vx*=1.5*vm;b.vy*=1.5*vm;b.col=crit?'#ffe066':'#ffb347';b.life=60;
                 if(state.bullets.length<420)state.bullets.push(b);
             }
@@ -2640,7 +2645,7 @@ ULT_IMPL.coolioioio={
                 let hit=null;
                 for(let k=0;k<T.length;k++){const o=T[k],r=o.isBoss?44:24;if((o.x-e.x)**2+(o.y-e.y)**2<r*r){hit=o;break;}}
                 if(hit){
-                    hurtFlat(hit,p.damage*0.5,'🔥','#ffaa44');igniteEnemy(hit,240);
+                    hurtFlat(hit,scaleAbilityDamage(p.damage*0.5),'🔥','#ffaa44');igniteEnemy(hit,240);
                     fxBurst(e.x,e.y,4,'#ffaa33',1,5,14,2.2,{trail:false});d.sp.splice(i,1);continue;
                 }
                 const a=Math.min(1,e.life/12);
@@ -2673,7 +2678,7 @@ ULT_IMPL.blahblahblah={
             d.ang+=0.55;
             for(let k=0;k<4;k++){
                 const a=d.ang+k*Math.PI/2;
-                state.bullets.push({x:p.x,y:p.y,vx:Math.cos(a)*9.5,vy:Math.sin(a)*9.5,damage:p.damage*3,size:10,life:140,word:ULT_WORDS[Math.floor(Math.random()*ULT_WORDS.length)],crit:false,home:0.045});
+                state.bullets.push({x:p.x,y:p.y,vx:Math.cos(a)*9.5,vy:Math.sin(a)*9.5,damage:scaleAbilityDamage(p.damage*3),size:10,life:140,word:ULT_WORDS[Math.floor(Math.random()*ULT_WORDS.length)],crit:false,home:0.045});
                 fxSpark(p.x,p.y,Math.cos(a)*5,Math.sin(a)*5,14,3,'#dd88ff');
             }
         }
@@ -2860,7 +2865,7 @@ class IcicleProjectile {
         this.spreadRate=spreadRate||0;
         this.speed=14;
         this.vx=Math.cos(angle)*this.speed;this.vy=Math.sin(angle)*this.speed;
-        this.damage=state.player.damage*2.2;this.life=110;this.isIcicle=true;this.size=6;
+        this.damage=scaleAbilityDamage(state.player.damage*2.2);this.life=110;this.isIcicle=true;this.size=6;
         // PIERCE: passes through up to 6 targets, losing 10% damage per target hit
         this.pierce=6;this.hitSet=new Set();
     }
@@ -2929,10 +2934,10 @@ function nsPickSubs(p,cur){
 }
 function noScopeStart(p){
     // v2.4: MAIN = exactly your cursor (no enemy locking, snaps instantly); the two sub-lines hunt the STRONGEST and the FURTHEST enemy (always two different ones)
-    const beams=[{role:'AIM',tgt:null,cursor:true,dmg:p.damage*18,w:13,ang:Math.atan2(state.mouseY-p.y,state.mouseX-p.x)}];
+    const beams=[{role:'AIM',tgt:null,cursor:true,dmg:scaleAbilityDamage(p.damage*18),w:13,ang:Math.atan2(state.mouseY-p.y,state.mouseX-p.x)}];
     const s=nsPickSubs(p);
-    if(s.strong)beams.push({role:'STRONG',tgt:s.strong,dmg:p.damage*12,w:9,ang:Math.atan2(s.strong.y-p.y,s.strong.x-p.x)});
-    if(s.far)beams.push({role:'FAR',tgt:s.far,dmg:p.damage*12,w:9,ang:Math.atan2(s.far.y-p.y,s.far.x-p.x)});
+    if(s.strong)beams.push({role:'STRONG',tgt:s.strong,dmg:scaleAbilityDamage(p.damage*12),w:9,ang:Math.atan2(s.strong.y-p.y,s.strong.x-p.x)});
+    if(s.far)beams.push({role:'FAR',tgt:s.far,dmg:scaleAbilityDamage(p.damage*12),w:9,ang:Math.atan2(s.far.y-p.y,s.far.x-p.x)});
     state.noScope={t:0,beams:beams,fired:false};
     popup(p.x,p.y-55,'🎯 360-NO-SCOPE','#ff44ff',150);
     popup(p.x,p.y-80,'press R again to lock','#ffaaff',70);
@@ -3007,7 +3012,7 @@ function noScopeDraw(){
     ctx.restore();
 }
 class CoinProjectile {
-    constructor(x,y,angle,bounces){this.x=x;this.y=y;this.vx=Math.cos(angle)*28;this.vy=Math.sin(angle)*28;this.damage=state.player.damage*2.5;this.life=300;this.lastHit=null;this.bt=0;this.toShiba=false;this.bounces=0;}
+    constructor(x,y,angle,bounces){this.x=x;this.y=y;this.vx=Math.cos(angle)*28;this.vy=Math.sin(angle)*28;this.damage=scaleAbilityDamage(state.player.damage*2.5);this.life=300;this.lastHit=null;this.bt=0;this.toShiba=false;this.bounces=0;}
     findTarget(){
         let best=null,bd=Infinity;const en=state.enemies,lh=this.lastHit;
         for(let i=0;i<en.length;i++){const e=en[i];if(e===lh||e.hp<=0||!inArena(e))continue;const dx=e.x-this.x,dy=e.y-this.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=e;}}
@@ -3334,7 +3339,8 @@ function bomberBlast(e){
     const R=110;
     addRing(e.x,e.y,R,16,'#ff8800',4);addRing(e.x,e.y,R*0.6,12,'#ffdd00',3);
     spawnBlood(e.x,e.y,14);popup(e.x,e.y-30,'💥 BOOM','#ff8800',90);
-    const dmg=state.player?state.player.damage*3:20;
+    const playerDriven=e.charmed>0||(state.mindControl.active&&e===state.mindControl.host);
+    const dmg=state.player?(playerDriven?scaleAbilityDamage(state.player.damage*3):state.player.damage*3):20;
     const R2=R*R;
     state.enemies.forEach(o=>{if(o===e||o.hp<=0)return;if((o.x-e.x)**2+(o.y-e.y)**2<R2)o.hp-=dmg*(o.isBoss?0.3:1);});
     if(state.boss&&state.boss!==e&&state.boss.hp>0&&(state.boss.x-e.x)**2+(state.boss.y-e.y)**2<R2)state.boss.hp-=dmg*0.3;
@@ -3348,7 +3354,7 @@ function bomberBlast(e){
 function bossMCTick(host){
     const p=state.player;
     host.patternTick=(host.patternTick||0)+1;
-    const t=host.patternTick,col=host.color||'#ff66ff',dmg=p.damage;
+    const t=host.patternTick,col=host.color||'#ff66ff',dmg=scaleAbilityDamage(p.damage);
     const tgt=nearestTargetFor(host);
     const aim=tgt?Math.atan2(tgt.y-host.y,tgt.x-host.x):0;
     const pat=host.pattern;
@@ -3819,7 +3825,7 @@ function triggerAbility(){
                     if(!arc.to||arc.to.hp<=0){if(i===chain.length-1)later(()=>{state.pikaChaining=false;},350);return;}
                     const le=new LightningEffect(arc.from.x,arc.from.y,arc.to.x,arc.to.y);
                     state.lightningEffects.push(le);
-                    const dmg=p.damage*7*arc.mult*brittleMult(arc.to);
+                    const dmg=scaleAbilityDamage(p.damage*7*arc.mult*brittleMult(arc.to));
                     arc.to.hp=Math.max(0,arc.to.hp-dmg);
                     if(!arc.to.isBoss)arc.to.stunned=Math.max(arc.to.stunned||0,130);
                     else arc.to.stunned=Math.max(arc.to.stunned||0,40);
@@ -3993,7 +3999,7 @@ function triggerAbility(){
         const tagged=targets.slice(0,8);
         state.aiBroFx={kind:'net',x:p.x,y:p.y,t0:state.frameCount,dur:48,nodes:tagged.map(e=>({x:e.x,y:e.y,boss:!!e.isBoss}))};
         for(const e of tagged){
-            const dmg=p.damage*(e.isBoss?1.15:4.2);
+            const dmg=scaleAbilityDamage(p.damage*(e.isBoss?1.15:4.2));
             e.hp=Math.max(0,e.hp-dmg);e.stunned=Math.max(e.stunned||0,e.isBoss?36:90);
             spawnBlood(e.x,e.y,e.isBoss?8:5);addRing(e.x,e.y,e.isBoss?64:38,14,'#55aaff',2.5);
             popup(e.x,e.y-(e.isBoss?54:28),`✦ -${Math.floor(dmg)}`,e.isBoss?'#c6f4ff':'#55aaff',95);
@@ -4172,12 +4178,12 @@ function triggerSecondary(){
                 const e=state.enemies[ei];
                 const d=Math.sqrt((e.x-p.x)**2+(e.y-p.y)**2);
                 if(d<RANGE){
-                    const dmg=p.damage*15;e.hp=Math.max(0,e.hp-dmg);spawnBlood(e.x,e.y,10);
+                    const dmg=scaleAbilityDamage(p.damage*15);e.hp=Math.max(0,e.hp-dmg);spawnBlood(e.x,e.y,10);
                     popup(e.x,e.y-25,`💬 -${Math.floor(dmg)}`,'#cc44ff',120);
                     if(e.hp<=0){killEnemy(e,ei);state.enemies.splice(ei,1);}
                 }
             }
-            if(state.boss){const d=Math.sqrt((state.boss.x-p.x)**2+(state.boss.y-p.y)**2);if(d<RANGE){const dmg=p.damage*8;state.boss.hp=Math.max(0,state.boss.hp-dmg);popup(state.boss.x,state.boss.y-60,`💬 -${Math.floor(dmg)}`,'#cc44ff',180);updateBossBar();if(state.boss.hp<=0)killEnemy(state.boss,-1);}}
+            if(state.boss){const d=Math.sqrt((state.boss.x-p.x)**2+(state.boss.y-p.y)**2);if(d<RANGE){const dmg=scaleAbilityDamage(p.damage*8);state.boss.hp=Math.max(0,state.boss.hp-dmg);popup(state.boss.x,state.boss.y-60,`💬 -${Math.floor(dmg)}`,'#cc44ff',180);updateBossBar();if(state.boss.hp<=0)killEnemy(state.boss,-1);}}
         },1700);
         used=true;
     } else if(p.config.id==='subaru'){
@@ -4191,7 +4197,7 @@ function triggerSecondary(){
         // Yank all nearby enemies toward center, then release
         nearby.forEach(e=>{
             const d=Math.sqrt((e.x-p.x)**2+(e.y-p.y)**2);
-            const dmg=p.damage*5*(e.isBoss?0.4:1);
+            const dmg=scaleAbilityDamage(p.damage*5*(e.isBoss?0.4:1));
             e.hp=Math.max(0,e.hp-dmg);spawnBlood(e.x,e.y,8);
             popup(e.x,e.y-25,`🌀 -${Math.floor(dmg)}`,'#4488ff',100);
             // Fling toward player center
@@ -4212,7 +4218,7 @@ function triggerSecondary(){
         state.enemyBullets=[];
         state.aiBroFx={kind:'firewall',x:p.x,y:p.y,t0:state.frameCount,dur:42,radius:RANGE,nodes:targets.slice(0,12).map(e=>({x:e.x,y:e.y,boss:!!e.isBoss}))};
         for(const e of targets){
-            const dmg=p.damage*(e.isBoss?0.8:2.7);
+            const dmg=scaleAbilityDamage(p.damage*(e.isBoss?0.8:2.7));
             e.hp=Math.max(0,e.hp-dmg);e.stunned=Math.max(e.stunned||0,e.isBoss?24:48);
             spawnBlood(e.x,e.y,e.isBoss?5:3);
             if(e.hp<=0)killAny(e);
@@ -4238,7 +4244,7 @@ function killMindControlHost(timeout){
     if(h.isBoss){
         if(timeout){ejectMindControl();return;}   // the 60s timer just lets go of a boss
         const shotsPerSec=60/Math.max(5,p.atkSpeed),dps=p.damage*shotsPerSec*((p.projectileCount||1)+(p.splitChance||0)/50);
-        const dmg=h.maxHp*0.5+dps*4;
+        const dmg=h.maxHp*0.5+scaleAbilityDamage(dps*4);
         {   // Rip never kills a boss outright: it is left on 1 HP at the very least
             const dealt=Math.min(dmg,h.hp-1);
             h.hp-=dealt;
@@ -4320,7 +4326,7 @@ function triggerMCAbility(key){
                     mcWarp(host,e.x,e.y);
                     state.mcRings.push({cx:e.x,cy:e.y,r:0,maxR:80,timer:10,maxTimer:10,color:'#ff4400',lw:2});
                     spawnBlood(e.x,e.y,8);
-                    const dmg=p.damage*2;
+                    const dmg=scaleAbilityDamage(p.damage*2);
                     e.hp=Math.max(0,e.hp-dmg);
                     popup(e.x,e.y-20,`💥-${Math.floor(dmg)}`,'#ff4400',80);
                     if(!e.isBoss)e.stunned=40;
@@ -4350,7 +4356,7 @@ function triggerMCAbility(key){
                         const ang=Math.atan2(tgt.y-host.y,tgt.x-host.x)+(Math.random()-0.5)*0.12;
                         // Orange homing bullet — isMCBullet so it hits enemies but NOT the host
                         const hb={x:host.x,y:host.y,vx:Math.cos(ang)*11,vy:Math.sin(ang)*11,
-                            damage:p.damage*1.5,// nerfed from 2.5x
+                            damage:scaleAbilityDamage(p.damage*1.5),// nerfed from 2.5x
                             life:180,size:7,isMCBullet:true,trackTarget:tgt,trackStrength:0.15,
                             draw(){ctx.fillStyle='#ffaa00';ctx.shadowBlur=8;ctx.shadowColor='#ffdd44';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};
                         state.bullets.push(hb);
@@ -4382,7 +4388,7 @@ function triggerMCAbility(key){
                 const all2=state.enemies.filter(inArena);if(state.boss&&inArena(state.boss))all2.push(state.boss);
                 all2.forEach(e=>{
                     if(e===host)return;
-                    const dmg=p.damage*4;
+                    const dmg=scaleAbilityDamage(p.damage*4);
                     e.hp=Math.max(0,e.hp-dmg*(e.isBoss?0.4:1));
                     spawnBlood(e.x,e.y,8);
                     popup(e.x,e.y-20,`💜-${Math.floor(dmg*(e.isBoss?0.4:1))}`,'#cc00ff',100);
@@ -4409,7 +4415,7 @@ function triggerMCAbility(key){
                     const wRadius=(w+1)*(WAVE_RADIUS_MAX/WAVES);
                     const prevR=w*(WAVE_RADIUS_MAX/WAVES);
                     state.mcRings.push({cx:host.x,cy:host.y,r:prevR,maxR:wRadius,timer:20,maxTimer:20,color:'#88aaff',lw:4});
-                    const dmg=p.damage*(3.5-w*0.5);
+                    const dmg=scaleAbilityDamage(p.damage*(3.5-w*0.5));
                     const all3=state.enemies.filter(inArena);if(state.boss&&inArena(state.boss))all3.push(state.boss);
                     all3.forEach(e=>{
                         if(e===host)return;
@@ -4463,7 +4469,7 @@ function triggerMCAbility(key){
                     mcWarp(host,tgt.x,tgt.y);
                     state.mcRings.push({cx:tgt.x,cy:tgt.y,r:0,maxR:130,timer:10,maxTimer:10,color:'#ffff44',lw:2});
                     spawnBlood(tgt.x,tgt.y,6);
-                    const AOE=130,dmg=p.damage*3;// nerfed from 5x
+                    const AOE=130,dmg=scaleAbilityDamage(p.damage*3);// nerfed from 5x
                     const near=[...state.enemies.filter(e=>inArena(e)&&e!==host),state.boss].filter(Boolean);
                     near.forEach(e=>{
                         const d=Math.sqrt((e.x-host.x)**2+(e.y-host.y)**2);
@@ -4516,7 +4522,7 @@ function triggerMCAbility(key){
                     const all=[...state.enemies.filter(e=>inArena(e)&&e!==host)];if(state.boss&&state.boss!==host&&inArena(state.boss))all.push(state.boss);
                     all.forEach(e=>{
                         if(e.hp<=0||(e.x-host.x)**2+(e.y-host.y)**2>=R*R)return;
-                        const dmg=p.damage*(5-w)*(e.isBoss?0.35:1);e.hp=Math.max(0,e.hp-dmg);
+                        const dmg=scaleAbilityDamage(p.damage*(5-w)*(e.isBoss?0.35:1));e.hp=Math.max(0,e.hp-dmg);
                         spawnBlood(e.x,e.y,8);popup(e.x,e.y-20,`💥-${Math.floor(dmg)}`,'#ff8800',80);
                         const ang=Math.atan2(e.y-host.y,e.x-host.x);e.x+=Math.cos(ang)*90;e.y+=Math.sin(ang)*90;keepInArena(e);
                         if(e.hp<=0)killAny(e);
@@ -4535,7 +4541,7 @@ function triggerMCAbility(key){
             all.forEach(e=>{
                 if(e.hp<=0||(e.x-host.x)**2+(e.y-host.y)**2>=202500)return;
                 n++;e.confused=e.isBoss?120:240;e.confuseTimer=0;
-                const dmg=p.damage*2*(e.isBoss?0.3:1);e.hp=Math.max(0,e.hp-dmg);
+                const dmg=scaleAbilityDamage(p.damage*2*(e.isBoss?0.3:1));e.hp=Math.max(0,e.hp-dmg);
                 popup(e.x,e.y-22,'😱','#bb88ff',90);if(e.hp<=0)killAny(e);
             });
             if(n===0)popup(host.x,host.y-40,'nobody to haunt','#888');
@@ -4550,7 +4556,7 @@ function triggerMCAbility(key){
             let drained=0;
             all.forEach(e=>{
                 if(e.hp<=0||(e.x-host.x)**2+(e.y-host.y)**2>=144400)return;
-                const dmg=p.damage*3*(e.isBoss?0.4:1);e.hp=Math.max(0,e.hp-dmg);drained+=dmg;
+                const dmg=scaleAbilityDamage(p.damage*3*(e.isBoss?0.4:1));e.hp=Math.max(0,e.hp-dmg);drained+=dmg;
                 spawnBlood(e.x,e.y,5);popup(e.x,e.y-20,`🩸-${Math.floor(dmg)}`,'#66ff99',80);
                 if(e.hp<=0)killAny(e);
             });
@@ -4572,7 +4578,7 @@ function triggerMCAbility(key){
                     state.miniBeams=state.miniBeams||[];
                     state.miniBeams.push({sx:host.x,sy:host.y,ex:tgt.x,ey:tgt.y,timer:30,maxTimer:30,rgb:'255,40,40',glow:'#ff2222'});
                     addRing(tgt.x,tgt.y,50,12,'#ff4444',3);
-                    const dmg=p.damage*(i===0?16:10)*(tgt.isBoss?0.35:1);tgt.hp=Math.max(0,tgt.hp-dmg);
+                    const dmg=scaleAbilityDamage(p.damage*(i===0?16:10)*(tgt.isBoss?0.35:1));tgt.hp=Math.max(0,tgt.hp-dmg);
                     spawnBlood(tgt.x,tgt.y,12);popup(tgt.x,tgt.y-30,`🎯-${Math.floor(dmg)}`,'#ff4444',110);
                     if(tgt.hp<=0)killAny(tgt);
                 },i*250);
@@ -4594,7 +4600,7 @@ function triggerMCAbility(key){
                 all.forEach(e=>{
                     if(e.hp<=0||hitSet.has(e)||(e.x-host.x)**2+(e.y-host.y)**2>=3600)return;
                     hitSet.add(e);
-                    const dmg=p.damage*5*(e.isBoss?0.3:1);e.hp=Math.max(0,e.hp-dmg);
+                    const dmg=scaleAbilityDamage(p.damage*5*(e.isBoss?0.3:1));e.hp=Math.max(0,e.hp-dmg);
                     spawnBlood(e.x,e.y,8);popup(e.x,e.y-20,`🐗-${Math.floor(dmg)}`,'#ffaa66',80);
                     e.x+=Math.cos(sang)*120;e.y+=Math.sin(sang)*120;keepInArena(e);
                     if(!e.isBoss)e.stunned=Math.max(e.stunned||0,70);
@@ -4618,7 +4624,7 @@ function triggerMCAbility(key){
                     later(()=>{
                         if(state.screen!=='PLAYING'||!state.mindControl.active||!tgt||tgt.hp<=0)return;
                         const ang=Math.atan2(tgt.y-host.y,tgt.x-host.x)+(Math.random()-.5)*0.5;
-                        const wb=makeMCBullet(host.x,host.y,ang,10,p.damage*1.2,'#eeeeee',6,200,tgt,0.2);
+                        const wb=makeMCBullet(host.x,host.y,ang,10,scaleAbilityDamage(p.damage*1.2),'#eeeeee',6,200,tgt,0.2);
                         wb.stunOnHit=70;state.bullets.push(wb);
                     },ti*60+s2*140);
                 }
@@ -4639,7 +4645,7 @@ function triggerMCAbility(key){
                         const SHOTS=24;
                         for(let i=0;i<SHOTS;i++){
                             const a=(i/SHOTS)*Math.PI*2+wave*0.3;
-                            const rb={x:host.x,y:host.y,vx:Math.cos(a)*10,vy:Math.sin(a)*10,damage:p.damage*1.8,life:200,size:8,isMCBullet:true,trackTarget:null,trackStrength:0,draw(){ctx.fillStyle='#00ffcc';ctx.shadowBlur=8;ctx.shadowColor='#00ffcc';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};
+                            const rb={x:host.x,y:host.y,vx:Math.cos(a)*10,vy:Math.sin(a)*10,damage:scaleAbilityDamage(p.damage*1.8),life:200,size:8,isMCBullet:true,trackTarget:null,trackStrength:0,draw(){ctx.fillStyle='#00ffcc';ctx.shadowBlur=8;ctx.shadowColor='#00ffcc';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};
                             state.bullets.push(rb);
                         }
                     },wave*220);
@@ -4657,7 +4663,7 @@ function triggerMCAbility(key){
                     host.x+=Math.cos(cang)*chargeSpd;host.y+=Math.sin(cang)*chargeSpd;
                     host.x=Math.max(65,Math.min(canvas.width-65,host.x));host.y=Math.max(65,Math.min(canvas.height-65,host.y));
                     const all=[...state.enemies.filter(e=>inArena(e)&&e!==host)];
-                    all.forEach(e=>{if(Math.sqrt((e.x-host.x)**2+(e.y-host.y)**2)<90){e.hp=Math.max(0,e.hp-p.damage*6);spawnBlood(e.x,e.y,6);popup(e.x,e.y-20,`💥-${Math.floor(p.damage*6)}`,'#ff4400',60);if(!e.isBoss)e.stunned=70;if(e.hp<=0){const ei=state.enemies.indexOf(e);if(ei!==-1){killEnemy(e,ei);state.enemies.splice(ei,1);}}}});
+                    all.forEach(e=>{if(Math.sqrt((e.x-host.x)**2+(e.y-host.y)**2)<90){const dmg=scaleAbilityDamage(p.damage*6);e.hp=Math.max(0,e.hp-dmg);spawnBlood(e.x,e.y,6);popup(e.x,e.y-20,`💥-${Math.floor(dmg)}`,'#ff4400',60);if(!e.isBoss)e.stunned=70;if(e.hp<=0){const ei=state.enemies.indexOf(e);if(ei!==-1){killEnemy(e,ei);state.enemies.splice(ei,1);}}}});
                     cf++;
                 },16);
                 cd.q=360;
@@ -4666,7 +4672,7 @@ function triggerMCAbility(key){
                 popup(host.x,host.y-60,'🧟 SUMMON HORDE!','#44ff88',220);
                 for(let ri=0;ri<2;ri++)state.mcRings.push({cx:host.x,cy:host.y,r:ri*40,maxR:300+ri*80,timer:18,maxTimer:18,color:'#44ff88',lw:3});
                 for(let s=0;s<10&&state.enemies.length<MAX_ENEMIES;s++){const e=new Enemy();e.x=host.x+(Math.random()-.5)*80;e.y=host.y+(Math.random()-.5)*80;e.entered=true;charmEnemy(e,900);state.enemies.push(e);}
-                const SHOTS=18;for(let i=0;i<SHOTS;i++){const a=(i/SHOTS)*Math.PI*2;const rb={x:host.x,y:host.y,vx:Math.cos(a)*7,vy:Math.sin(a)*7,damage:p.damage*1.6,life:180,size:7,isMCBullet:true,trackTarget:null,trackStrength:0,draw(){ctx.fillStyle='#44ff88';ctx.shadowBlur=8;ctx.shadowColor='#44ff88';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};state.bullets.push(rb);}
+                const SHOTS=18;for(let i=0;i<SHOTS;i++){const a=(i/SHOTS)*Math.PI*2;const rb={x:host.x,y:host.y,vx:Math.cos(a)*7,vy:Math.sin(a)*7,damage:scaleAbilityDamage(p.damage*1.6),life:180,size:7,isMCBullet:true,trackTarget:null,trackStrength:0,draw(){ctx.fillStyle='#44ff88';ctx.shadowBlur=8;ctx.shadowColor='#44ff88';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};state.bullets.push(rb);}
                 popup(host.x,host.y-80,'ARISE, MY MINIONS!','#44ff88',200);
                 cd.q=330;
             } else if(bossPattern==='swirler'){
@@ -4676,7 +4682,7 @@ function triggerMCAbility(key){
                 for(let wave=0;wave<9;wave++){
                     later(()=>{
                         if(state.screen!=='PLAYING'||!state.mindControl.active)return;
-                        for(let i=0;i<12;i++){const a=(i/12)*Math.PI*2+wave*0.5;const rb={x:host.x,y:host.y,vx:Math.cos(a)*8,vy:Math.sin(a)*8,damage:p.damage*1.4,life:220,size:7,isMCBullet:true,trackTarget:null,trackStrength:0,draw(){ctx.fillStyle='#cc44ff';ctx.shadowBlur=8;ctx.shadowColor='#9900ff';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};state.bullets.push(rb);}
+                        for(let i=0;i<12;i++){const a=(i/12)*Math.PI*2+wave*0.5;const rb={x:host.x,y:host.y,vx:Math.cos(a)*8,vy:Math.sin(a)*8,damage:scaleAbilityDamage(p.damage*1.4),life:220,size:7,isMCBullet:true,trackTarget:null,trackStrength:0,draw(){ctx.fillStyle='#cc44ff';ctx.shadowBlur=8;ctx.shadowColor='#9900ff';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};state.bullets.push(rb);}
                     },wave*150);
                 }
                 cd.q=380;
@@ -4689,7 +4695,7 @@ function triggerMCAbility(key){
                     for(let s=0;s<7;s++){later(()=>{
                         if(state.screen!=='PLAYING'||!state.mindControl.active)return;
                         const a=Math.atan2(tgt.y-host.y,tgt.x-host.x)+(Math.random()-.5)*0.25;
-                        const rb={x:host.x,y:host.y,vx:Math.cos(a)*12,vy:Math.sin(a)*12,damage:p.damage*1.7,life:160,size:8,isMCBullet:true,trackTarget:tgt,trackStrength:0.1,draw(){ctx.fillStyle='#ff8800';ctx.shadowBlur=8;ctx.shadowColor='#ff6600';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};
+                        const rb={x:host.x,y:host.y,vx:Math.cos(a)*12,vy:Math.sin(a)*12,damage:scaleAbilityDamage(p.damage*1.7),life:160,size:8,isMCBullet:true,trackTarget:tgt,trackStrength:0.1,draw(){ctx.fillStyle='#ff8800';ctx.shadowBlur=8;ctx.shadowColor='#ff6600';ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}};
                         state.bullets.push(rb);
                     },ti*100+s*18);}
                 });
@@ -4703,7 +4709,7 @@ function triggerMCAbility(key){
                         if(state.screen!=='PLAYING'||!state.mindControl.active||!tgt||tgt.hp<=0)return;
                         mcWarp(host,tgt.x+(Math.random()-.5)*20,tgt.y+(Math.random()-.5)*20);
                         state.mcRings.push({cx:host.x,cy:host.y,r:0,maxR:100,timer:10,maxTimer:10,color:'#cccccc',lw:2});
-                        const dmg=p.damage*7;tgt.hp=Math.max(0,tgt.hp-dmg);spawnBlood(tgt.x,tgt.y,8);
+                        const dmg=scaleAbilityDamage(p.damage*7);tgt.hp=Math.max(0,tgt.hp-dmg);spawnBlood(tgt.x,tgt.y,8);
                         popup(tgt.x,tgt.y-25,`👻-${Math.floor(dmg)}`,'#cccccc',90);
                         if(!tgt.isBoss)tgt.stunned=60;
                         if(tgt.hp<=0){if(!tgt.isBoss){const ei=state.enemies.indexOf(tgt);if(ei!==-1){killEnemy(tgt,ei);state.enemies.splice(ei,1);}}else killEnemy(tgt,-1);}
@@ -4745,7 +4751,7 @@ function updateHurlState(){
         const d=Math.sqrt((e.x-proj.x)**2+(e.y-proj.y)**2);
         if(d<35){
             hs.hit.add(e);
-            const colDmg=state.player.damage*18*(e.isBoss?0.3:1);
+            const colDmg=scaleAbilityDamage(state.player.damage*18*(e.isBoss?0.3:1));
             e.hp=Math.max(0,e.hp-colDmg);
             spawnBlood(e.x,e.y,12);
             popup(e.x,e.y-25,`💥 SMASH -${Math.floor(colDmg)}`,'#ffcc44',120);
@@ -4930,7 +4936,7 @@ function stairsTick(){
             const e=T[k];if(e.hp<=0||s.hit.has(e))continue;
             const r=e.isBoss?96:68;if((e.x-s.x)**2+(e.y-s.y)**2>r*r)continue;
             s.hit.add(e);
-            hurtFlat(e,(p?p.damage:10)*7,'🪜','#ffdca0');
+            hurtFlat(e,scaleAbilityDamage((p?p.damage:10)*7),'🪜','#ffdca0');
             if(!e.isBoss){e.stunned=Math.max(e.stunned||0,80);e.x+=s.vx*2.2;e.y+=s.vy*2.2;}else e.stunned=Math.max(e.stunned||0,25);
             fxBurst(e.x,e.y,8,'#c9a36a',2,9,18,2.6);fxShake(4);
         }
@@ -4941,7 +4947,7 @@ function stairsTick(){
             const R=210;
             for(let k=0;k<T.length;k++){
                 const e=T[k];if(e.hp<=0||(e.x-s.x)**2+(e.y-s.y)**2>(R+(e.isBoss?40:0))**2)continue;
-                hurtFlat(e,(p?p.damage:10)*(s.hit.has(e)?4:11),'💥','#ffe0a8');
+                hurtFlat(e,scaleAbilityDamage((p?p.damage:10)*(s.hit.has(e)?4:11)),'💥','#ffe0a8');
                 if(!e.isBoss){e.stunned=Math.max(e.stunned||0,100);const ka=Math.atan2(e.y-s.y,e.x-s.x);e.x+=Math.cos(ka)*60;e.y+=Math.sin(ka)*60;}
             }
             addRing(s.x,s.y,R,18,'#e8c991',6);addRing(s.x,s.y,R*0.6,14,'#ffffff',3);fxBurst(s.x,s.y,34,'#c9a36a',3,13,30,3.2);fxBurst(s.x,s.y,14,'#fff0c8',2,9,22,2.4);
@@ -5239,7 +5245,7 @@ function gameStep(){
         if(state.effects.blizzardTick>=30){
             state.effects.blizzardTick=0;
             // v2.0: frostbite = (1 + bosses so far) × your damage each second, applied in two 0.5s ticks
-            const bd=state.player.damage*(1+(state.bossesSpawned||0))*0.5;
+            const bd=scaleAbilityDamage(state.player.damage*(1+(state.bossesSpawned||0))*0.5);
             const bt=liveTargets();   // only what is inside the arena
             let shown=0;
             bt.forEach(e=>{
@@ -5298,7 +5304,7 @@ function gameStep(){
                     if(state.frameCount-(e[key]||-99)<8)continue;
                     e[key]=state.frameCount;
                     if(e.isBoss){
-                        const bd=gp.damage*0.9;   // v1.8: reduced further
+                        const bd=scaleAbilityDamage(gp.damage*0.9);   // v1.8: reduced further
                         e.hp=Math.max(0,e.hp-bd);spawnBlood(e.x,e.y,6);
                         if(e===state.boss){updateBossBar();if(e.hp<=0)killEnemy(e,-1);}
                     } else {
@@ -5369,7 +5375,7 @@ function gameStep(){
             state.pounce.damageTick--;
             if(state.pounce.damageTick<=0){
                 const feastPct=pt.isBoss?0.018:0.06;   // FEAST: % of the victim's max HP per bite (old flat damage is the floor)
-                const dmg=Math.max(state.pounce.damage,pt.maxHp*feastPct)*brittleMult(pt);
+                const dmg=Math.max(scaleAbilityDamage(state.pounce.damage),pt.maxHp*feastPct)*brittleMult(pt);
                 fxBurst(pt.x,pt.y,8,'#ff8800',2,8,18,2.6);addRing(pt.x,pt.y,46,10,'#ff6600',3);fxShake(3);
                 pt.hp-=dmg;
                 // heal: 1hp per 5 damage ticks (see below)
@@ -5430,7 +5436,7 @@ function gameStep(){
                 const randomAng=Math.random()*Math.PI*2;
                 const finalAng=nearest?baseAng+(randomAng-baseAng)*(1-0.4)+(Math.random()-.5)*2.5:randomAng;
                 const isCrit=Math.random()*100<p.crit;
-                const b=new Bullet(p.x,p.y,finalAng,p.damage*0.05*(isCrit?2:1),p.bSize+4,isCrit,1);b.homing=0.045;b.pierce=(b.pierce||0)+2;
+                const b=new Bullet(p.x,p.y,finalAng,scaleAbilityDamage(p.damage*0.05*(isCrit?2:1)),p.bSize+4,isCrit,1);b.homing=0.045;b.pierce=(b.pierce||0)+2;
                 state.bullets.push(b);
             }
         }
@@ -5505,7 +5511,8 @@ function gameStep(){
                 if(d2<vd){vd=d2;victim=e;}
             }
             if(victim){
-                victim.hp=Math.max(0,victim.hp-p.damage*2);
+                const dmg=scaleAbilityDamage(p.damage*2);
+                victim.hp=Math.max(0,victim.hp-dmg);
                 popup(victim.x,victim.y-20,'💕 BETRAYAL','#ff88cc',100);
                 spawnBlood(victim.x,victim.y,4);
                 if(victim.hp<=0){const vi=en0.indexOf(victim);if(vi!==-1){killEnemy(victim,vi);en0.splice(vi,1);}}
@@ -5518,7 +5525,7 @@ function gameStep(){
             state.twirl.damageTick=(state.twirl.damageTick||0)+1;
             if(state.twirl.damageTick>=10){
                 state.twirl.damageTick=0;
-                const R2=220*220,tdmg=p.damage*1.5,en=state.enemies;
+                const R2=220*220,tdmg=scaleAbilityDamage(p.damage*1.5),en=state.enemies;
                 for(let k=en.length-1;k>=0;k--){
                     const e=en[k],dx=e.x-p.x,dy=e.y-p.y;
                     if(dx*dx+dy*dy<R2){
@@ -5560,7 +5567,7 @@ function gameStep(){
                     // Close enough — hit the enemy
                     state.player.x=e.x;state.player.y=e.y;state.player.invul=15;
                     pd.targetIdx++;
-                    const dmg=pd.dmg;e.hp=Math.max(0,e.hp-dmg);
+                    const dmg=scaleAbilityDamage(pd.dmg);e.hp=Math.max(0,e.hp-dmg);
                     spawnBlood(e.x,e.y,10);
                     popup(e.x,e.y-20,`🥒 -${Math.floor(dmg)}`,'#44cc00',120);
                     // Burst particles
@@ -5614,8 +5621,9 @@ function gameStep(){
             pp.tickTimer=(pp.tickTimer||0)+1;
             if(pp.tickTimer>=30){// tick every 0.5s
                 pp.tickTimer=0;
-                pp.enemy.hp=Math.max(0,pp.enemy.hp-pp.dps);
-                popup(pp.enemy.x,pp.enemy.y-20,'🥒 -'+Math.floor(pp.dps),'#44cc00',50);
+                const dmg=scaleAbilityDamage(pp.dps);
+                pp.enemy.hp=Math.max(0,pp.enemy.hp-dmg);
+                popup(pp.enemy.x,pp.enemy.y-20,'🥒 -'+Math.floor(dmg),'#44cc00',50);
                 if(pp.enemy.hp<=0){
                     if(!pp.enemy.isBoss){const ei=state.enemies.indexOf(pp.enemy);if(ei!==-1){killEnemy(pp.enemy,ei);state.enemies.splice(ei,1);}}
                     else killEnemy(pp.enemy,-1);
@@ -5643,7 +5651,7 @@ function gameStep(){
         state.mindControl.vortexTimer--;
         const vx=state.mindControl.vortexX,vy=state.mindControl.vortexY;
         const PULL_RANGE=99999,PULL_FORCE=5;
-        const VORTEX_DMG=state.player.damage*0.3;
+        const VORTEX_DMG=scaleAbilityDamage(state.player.damage*0.3);
         const allV=[...state.enemies];if(state.boss)allV.push(state.boss);
         allV.forEach(e=>{
             if(e===state.mindControl.host)return;
@@ -5682,7 +5690,7 @@ function gameStep(){
                 for(let w=0;w<3;w++){
                     const spread=(w-1)*0.22+(Math.random()-.5)*0.25;
                     const ang=Math.atan2(tgt.y-p.y,tgt.x-p.x)+spread,sp=17+Math.random()*3;
-                    state.bullets.push({x:p.x,y:p.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,damage:p.damage*1.44,life:70,word:WORDS[Math.floor(Math.random()*WORDS.length)],size:7,home:0.05});
+                    state.bullets.push({x:p.x,y:p.y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,damage:scaleAbilityDamage(p.damage*1.44),life:70,word:WORDS[Math.floor(Math.random()*WORDS.length)],size:7,home:0.05});
                 }
                 // Stun on hit handled in update
             }
